@@ -379,6 +379,7 @@
           Get a notification when a stock you own makes the news or moves 12%+ in a day.
           On iPhone this works once the app is added to your home screen.</p>
         <button class="btn" id="alertBtn" onclick="enableAlerts()">Turn on alerts</button>
+        <button class="btn" style="margin-top:8px;background:var(--panel2);color:var(--text);border:1px solid var(--line);" onclick="testNotification()">Send test notification</button>
         <div id="notifySettings"></div>
       </div>
       <div class="panel">
@@ -1437,6 +1438,16 @@
       const d = await r.json();
       if (d.notify) { me.notify = d.notify; notifySig = ''; renderNotifySettings(); }
     } catch (e) {}
+  }
+
+  async function testNotification() {
+    try {
+      const r = await api('/api/push/test', {method: 'POST'});
+      const d = await r.json();
+      toast(d.sent
+        ? `🔔 Sent to ${d.sent} device${d.sent > 1 ? 's' : ''} — check your notifications`
+        : 'No devices subscribed yet — turn on alerts first');
+    } catch (e) { toast('Test failed — try again'); }
   }
 
   async function enableAlerts() {

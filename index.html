@@ -113,7 +113,8 @@
   }
   .card:hover { transform: translateY(-3px); border-color: #3d4f77; }
   .card .sym { font-weight: 800; font-size: 17px; display: flex; justify-content: space-between; }
-  .card .sym .own-dot { color: var(--accent); font-size: 12px; font-weight: 700; }
+  .card .own-dot { color: var(--accent); font-size: 12px; font-weight: 700;
+    margin-top: 2px; }
   .card .name { color: var(--muted); font-size: 13px; min-height: 17px; }
   .card .price { font-size: 27px; font-weight: 800; margin-top: 7px; }
   .card .chg { font-size: 14px; font-weight: 700; margin-top: 1px; }
@@ -316,7 +317,8 @@
     .section-head .sub { font-size: 12px; }
     .period-pick select { flex: 1; min-width: 0; }
     .card .sym { padding-right: 24px; }
-    .card .sym .own-dot { font-size: 11px; }
+    .card .own-dot { font-size: 11px; }
+    .card { content-visibility: visible; }
     .panel { padding: 15px 14px; border-radius: 16px; }
     .stats-row { display: grid; grid-template-columns: 1fr 1fr;
       gap: 12px 16px; }
@@ -481,7 +483,7 @@
     </section>
   </div>
 
-  <nav class="dock">
+  <nav class="dock" id="dock">
     <button data-view="market" class="active" onclick="showView('market')">Market</button>
     <button data-view="portfolio" onclick="showView('portfolio')">Portfolio</button>
     <button data-view="news" onclick="showView('news')">News</button>
@@ -702,6 +704,19 @@
   };
   let cardPeriod = localStorage.getItem('market_card_period') || '15m';
   let cardFilter = 'all';
+  // iOS Safari's collapsing toolbar makes fixed-bottom elements float
+  // mid-screen; pin the dock to the *visual* viewport bottom instead.
+  function fitDock() {
+    const vv = window.visualViewport;
+    const dock = document.getElementById('dock');
+    if (!vv || !dock) return;
+    const hidden = window.innerHeight - vv.height - vv.offsetTop;
+    dock.style.bottom = `calc(${14 + Math.max(0, hidden)}px + env(safe-area-inset-bottom))`;
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', fitDock);
+    window.visualViewport.addEventListener('scroll', fitDock);
+  }
   function setFilter(f) {
     cardFilter = f;
     document.querySelectorAll('.filter-chips .chip').forEach(c =>
@@ -796,8 +811,9 @@
     const cardHTML = (s, i) =>
       `<button class="card" id="card-${s.sym}" style="animation-delay:${i * 45}ms" onclick="openSheet('${s.sym}')">
         <span class="star" id="star-${s.sym}" onclick="event.stopPropagation();toggleFollow('${s.sym}')">☆</span>
-        <div class="sym">${s.sym}${s.real ? `<span class="live-pill" id="live-${s.sym}">● LIVE</span>` : ''}<span class="own-dot" id="own-${s.sym}" style="display:none"></span></div>
+        <div class="sym">${s.sym}${s.real ? `<span class="live-pill" id="live-${s.sym}">● LIVE</span>` : ''}</div>
         <div class="name">${s.name}</div>
+        <div class="own-dot" id="own-${s.sym}" style="display:none"></div>
         <div class="price" id="p-${s.sym}">${money(s.price)}</div>
         <div class="chg" id="chg-${s.sym}"></div>
         <canvas id="c-${s.sym}"></canvas>

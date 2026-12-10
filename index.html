@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Market — BenLee Servers</title>
+<meta name="description" content="A live joke stock market. Joke companies, real chaos.">
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #0b0e14; color: #e8ecf3; min-height: 100vh;
+    padding: 28px 18px 48px;
+  }
+  .wrap { max-width: 1020px; margin: 0 auto; }
+  header.top { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+  h1 .dim { color: #5f6b82; }
+  .live { color: #4ade80; font-size: 13px; font-weight: 700; }
+  .live .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: #4ade80; margin-right: 5px; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+  .sub { color: #9aa7bc; margin-top: 4px; font-size: 15px; }
+  .bar {
+    margin-top: 20px; background: #131824; border: 1px solid #232c40;
+    border-radius: 16px; padding: 16px 20px;
+    display: flex; gap: 26px; flex-wrap: wrap; align-items: center;
+  }
+  .bar .stat b { display: block; font-size: 20px; }
+  .bar .stat span { color: #9aa7bc; font-size: 13px; }
+  .bar .spacer { flex: 1; }
+  button {
+    font: inherit; font-weight: 700; border: 0; border-radius: 10px;
+    padding: 9px 16px; cursor: pointer; background: #232c40; color: #e8ecf3;
+  }
+  button.buy { background: #16a34a; color: #fff; }
+  button.sell { background: #dc2626; color: #fff; }
+  button:active { transform: scale(.97); }
+  input {
+    font: inherit; background: #0b0e14; color: #e8ecf3;
+    border: 1px solid #232c40; border-radius: 10px; padding: 9px 12px;
+  }
+  .grid {
+    margin-top: 20px; display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  }
+  .card {
+    background: #131824; border: 1px solid #232c40; border-radius: 16px;
+    padding: 16px;
+  }
+  .card .sym { font-weight: 800; font-size: 17px; }
+  .card .name { color: #9aa7bc; font-size: 13px; min-height: 17px; }
+  .card .price { font-size: 26px; font-weight: 800; margin-top: 8px; }
+  .card .chg { font-size: 14px; font-weight: 700; }
+  .up { color: #4ade80; } .down { color: #f87171; }
+  .card canvas { width: 100%; height: 38px; margin-top: 8px; display: block; }
+  .card .trade { display: flex; gap: 7px; margin-top: 12px; }
+  .card .trade input { width: 58px; padding: 7px 9px; }
+  .card .trade button { padding: 7px 12px; flex: 1; }
+  .card .own { color: #9aa7bc; font-size: 13px; margin-top: 9px; min-height: 16px; }
+  .cols { display: grid; gap: 14px; margin-top: 20px;
+    grid-template-columns: 1fr; }
+  @media (min-width: 760px) { .cols { grid-template-columns: 1.5fr 1fr; } }
+  .panel { background: #131824; border: 1px solid #232c40; border-radius: 16px; padding: 18px 20px; }
+  .panel h2 { font-size: 17px; margin-bottom: 12px; }
+  .news-item { padding: 8px 0; border-bottom: 1px solid #1b2334; font-size: 14.5px; }
+  .news-item:last-child { border-bottom: 0; }
+  .news-item .t { color: #5f6b82; font-size: 12.5px; margin-right: 7px; }
+  .news-item .s { font-weight: 800; }
+  .board-row { display: flex; justify-content: space-between; padding: 7px 0;
+    border-bottom: 1px solid #1b2334; font-size: 15px; }
+  .board-row:last-child { border-bottom: 0; }
+  .auth { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
+  .err { color: #f87171; font-size: 14px; width: 100%; min-height: 18px; }
+  .flash-up { animation: fup .8s; } .flash-down { animation: fdown .8s; }
+  @keyframes fup { 0% { color: #4ade80; } 100% { } }
+  @keyframes fdown { 0% { color: #f87171; } 100% { } }
+  footer { margin-top: 34px; color: #414c61; font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>the <span class="dim">market</span></h1>
+    <span class="live"><span class="dot"></span>LIVE</span>
+  </header>
+  <p class="sub">Joke companies. Real chaos. Prices move every few seconds and the news is fake but the losses are forever.</p>
+
+  <div class="bar" id="accountBar"></div>
+
+  <div class="grid" id="cards"></div>
+
+  <div class="cols">
+    <div class="panel">
+      <h2>Market news</h2>
+      <div id="news"><p style="color:#9aa7bc">Quiet so far. Suspiciously quiet.</p></div>
+    </div>
+    <div class="panel">
+      <h2>Richest on the internet</h2>
+      <div id="board"><p style="color:#9aa7bc">Nobody has traded yet.</p></div>
+    </div>
+  </div>
+
+  <footer>part of <a href="https://benleeservers.taild1044c.ts.net:10000" style="color:#5f6b82">benleeservers</a> — fake money, real bragging rights</footer>
+</div>
+
+<script>
+  const SERVER_ORIGIN = 'https://benleeservers.taild1044c.ts.net:10000/stocks';
+  const ON_SERVER = location.origin === new URL(SERVER_ORIGIN).origin
+    || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  const APP_BASE = location.pathname.replace(/\/?$/, '').replace(/\/index\.html$/, '');
+  const API = ON_SERVER ? APP_BASE : SERVER_ORIGIN;
+  const WS_URL = ON_SERVER
+    ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + APP_BASE + '/ws'
+    : SERVER_ORIGIN.replace('https:', 'wss:') + '/ws';
+
+  let me = null;
+  let lastPrices = {};
+  const money = x => '$' + x.toLocaleString('en-CA', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+  async function api(path, opts) {
+    const r = await fetch(API + path, {credentials: 'include', ...opts});
+    return r;
+  }
+
+  function spark(canvas, history, up) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    if (history.length < 2) return;
+    const min = Math.min(...history), max = Math.max(...history);
+    const range = (max - min) || 1;
+    ctx.beginPath();
+    history.forEach((p, i) => {
+      const x = i / (history.length - 1) * (w - 4) + 2;
+      const y = h - 4 - (p - min) / range * (h - 8);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.strokeStyle = up ? '#4ade80' : '#f87171';
+    ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+  }
+
+  function renderState(st) {
+    const cards = document.getElementById('cards');
+    const held = {};
+    if (me) for (const h of me.holdings) held[h.sym] = h;
+    cards.innerHTML = st.stocks.map(s => {
+      const up = s.chg >= 0;
+      const h = held[s.sym];
+      return `<div class="card">
+        <div class="sym">${s.sym}</div>
+        <div class="name">${s.name}</div>
+        <div class="price" id="p-${s.sym}">${money(s.price)}</div>
+        <div class="chg ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}% today</div>
+        <canvas id="c-${s.sym}"></canvas>
+        ${me ? `<div class="trade">
+          <input type="number" min="1" value="5" id="q-${s.sym}">
+          <button class="buy" onclick="trade('${s.sym}','buy')">Buy</button>
+          <button class="sell" onclick="trade('${s.sym}','sell')">Sell</button>
+        </div>
+        <div class="own">${h ? `You own ${h.n} — worth ${money(h.value)} (avg ${money(h.avg)})` : 'You own none. Yet.'}</div>`
+        : `<div class="own">Log in to trade this one.</div>`}
+      </div>`;
+    }).join('');
+    for (const s of st.stocks) {
+      const cv = document.getElementById('c-' + s.sym);
+      if (cv) spark(cv, s.history, s.chg >= 0);
+      const el = document.getElementById('p-' + s.sym);
+      if (el && lastPrices[s.sym] !== undefined && lastPrices[s.sym] !== s.price) {
+        el.classList.remove('flash-up', 'flash-down');
+        void el.offsetWidth;
+        el.classList.add(s.price > lastPrices[s.sym] ? 'flash-up' : 'flash-down');
+      }
+      lastPrices[s.sym] = s.price;
+    }
+    const news = document.getElementById('news');
+    news.innerHTML = st.news.length ? st.news.map(n => {
+      const t = new Date(n.ts * 1000).toLocaleTimeString('en-CA', {hour: '2-digit', minute: '2-digit'});
+      return `<div class="news-item"><span class="t">${t}</span><span class="s">${n.sym}</span> — ${n.text}</div>`;
+    }).join('') : '<p style="color:#9aa7bc">Quiet so far. Suspiciously quiet.</p>';
+    const board = document.getElementById('board');
+    board.innerHTML = st.board.length ? st.board.map((r, i) =>
+      `<div class="board-row"><span>${i + 1}. ${r.name}</span><b>${money(r.worth)}</b></div>`).join('')
+      : '<p style="color:#9aa7bc">Nobody has traded yet.</p>';
+  }
+
+  function renderAccount() {
+    const bar = document.getElementById('accountBar');
+    if (!me) {
+      bar.innerHTML = `<div class="auth">
+        <input id="aName" placeholder="username" autocomplete="username">
+        <input id="aPw" type="password" placeholder="password" autocomplete="current-password">
+        <button onclick="auth('login')">Log in</button>
+        <button onclick="auth('signup')">Sign up</button>
+        <span style="color:#9aa7bc;font-size:14px">New here? Sign up gets you $1,000 of fake money.</span>
+        <div class="err" id="aErr"></div>
+      </div>`;
+    } else {
+      bar.innerHTML = `
+        <div class="stat"><b>${money(me.cash)}</b><span>cash — ${me.user}</span></div>
+        <div class="stat"><b>${money(me.worth)}</b><span>net worth</span></div>
+        <div class="stat"><b>${me.holdings.reduce((a, h) => a + h.n, 0)}</b><span>shares owned</span></div>
+        <div class="spacer"></div>
+        <button onclick="logout()">Log out</button>`;
+    }
+  }
+
+  async function refreshMe() {
+    const r = await api('/api/me');
+    const d = await r.json();
+    me = d.user ? d : null;
+    renderAccount();
+  }
+
+  async function auth(action) {
+    const name = document.getElementById('aName').value.trim();
+    const password = document.getElementById('aPw').value;
+    const r = await api('/api/auth', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action, name, password})});
+    const d = await r.json();
+    if (!r.ok) { document.getElementById('aErr').textContent = d.error || 'That did not work.'; return; }
+    await refreshMe();
+    const r2 = await api('/api/state'); renderState(await r2.json());
+  }
+
+  async function logout() {
+    await api('/api/logout', {method: 'POST'});
+    me = null; renderAccount();
+    const r = await api('/api/state'); renderState(await r.json());
+  }
+
+  async function trade(sym, side) {
+    const n = parseInt(document.getElementById('q-' + sym).value, 10);
+    if (!n || n <= 0) return;
+    const r = await api('/api/trade', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({sym, side, n})});
+    const d = await r.json();
+    if (!r.ok) { alert(d.error || 'Trade failed.'); return; }
+    await refreshMe();
+  }
+
+  function connect() {
+    const ws = new WebSocket(WS_URL);
+    ws.onmessage = ev => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'state') renderState(msg);
+    };
+    ws.onclose = () => setTimeout(connect, 3000);
+    ws.onerror = () => ws.close();
+  }
+
+  (async () => {
+    await refreshMe();
+    const r = await api('/api/state');
+    renderState(await r.json());
+    connect();
+    setInterval(async () => { if (me) await refreshMe(); }, 15000);
+  })();
+</script>
+</body>
+</html>

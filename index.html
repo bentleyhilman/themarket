@@ -494,7 +494,7 @@
   }
 
   /* ---------------- rendering ---------------- */
-  let gridBuilt = false, tapeBuilt = false, lastSigs = {};
+  let gridBuilt = false, tapeBuilt = false, lastSigs = {}, lastDrawn = {};
   function sigChanged(key, val) {
     const s = JSON.stringify(val);
     if (lastSigs[key] === s) return false;
@@ -575,7 +575,12 @@
       chgEl.className = 'chg ' + (up ? 'up' : 'down');
       chgEl.textContent = `${up ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}% · ${s.real ? 'today' : 'last 15m'}`;
       const cv = document.getElementById('c-' + s.sym);
-      if (cv) drawChart(cv, s.history.slice(-90), {up});
+      // Skip the redraw when the price hasn't moved (real stocks
+      // only change every ~30s) — keeps taps feeling instant.
+      if (cv && lastDrawn[s.sym] !== s.price) {
+        lastDrawn[s.sym] = s.price;
+        drawChart(cv, s.history.slice(-90), {up});
+      }
     }
     // news + feed + board: only rebuilt when they actually change
     const kindIcon = {news: '🗞️', dividend: '💰', split: '✂️'};
@@ -859,23 +864,52 @@
   chart.addEventListener('pointerdown', chartHover);
   chart.addEventListener('pointerleave', () => { hoverIdx = null; if (detailSym) updateSheet(true); });
 
+  let tradeBusy = false;
   async function doTrade(side) {
+    if (tradeBusy) return;
     const amt = parseFloat(document.getElementById('dQty').value);
     const err = document.getElementById('sheetErr');
     if (!amt || amt <= 0) { err.textContent = 'Pick an amount first.'; return; }
+    // Selling more shares than you own = sell everything you have,
+    // instead of an error. (Dollars mode already caps server-side.)
+    let sellAll = false;
+    let n = amt;
+    if (side === 'sell' && qtyMode === 'shares') {
+      const h = myHolding(detailSym);
+      if (h && amt > h.n) { n = h.n; sellAll = true; }
+    }
     qtyMemory[detailSym] = {mode: qtyMode, value: amt};
     const payload = qtyMode === 'dollars'
       ? {sym: detailSym, side, dollars: amt}
-      : {sym: detailSym, side, n: amt};
-    const r = await api('/api/trade', {method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(payload)});
-    const d = await r.json();
-    if (!r.ok) { err.textContent = d.error || 'That trade did not go through.'; return; }
-    err.textContent = '';
-    toast(`${side === 'buy' ? 'Bought' : 'Sold'} ${fmtQty(d.n)} ${detailSym} @ ${money(d.price)}`);
-    (d.newBadges || []).forEach((b, i) => setTimeout(() => toast('🏆 Achievement unlocked!'), 500 + i * 300));
-    await refreshMe();
-    if (state) renderState(state);
+      : {sym: detailSym, side, n};
+    const btn = document.getElementById(side === 'buy' ? 'buyBtn' : 'sellBtn');
+    const btnText = btn.textContent;
+    tradeBusy = true;
+    btn.disabled = true;
+    btn.textContent = side === 'buy' ? 'Buying…' : 'Selling…';
+    try {
+      const r = await api('/api/trade', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)});
+      const d = await r.json();
+      if (!r.ok) {
+        err.textContent = d.error || 'That trade did not go through.';
+        toast('⚠️ ' + err.textContent);
+        return;
+      }
+      err.textContent = '';
+      toast(`${side === 'buy' ? 'Bought' : 'Sold'} ${fmtQty(d.n)} ${detailSym} @ ${money(d.price)}${sellAll ? ' (everything you had)' : ''}`);
+      (d.newBadges || []).forEach((b, i) => setTimeout(() => toast('🏆 Achievement unlocked!'), 500 + i * 300));
+      await refreshMe();
+      if (state) renderState(state);
+    } catch (e) {
+      err.textContent = 'Connection hiccup — check your position before retrying.';
+      toast('⚠️ ' + err.textContent);
+    } finally {
+      tradeBusy = false;
+      btn.disabled = false;
+      btn.textContent = btnText;
+      updateQtyUI();
+    }
   }
 
   /* ---------------- auth ---------------- */

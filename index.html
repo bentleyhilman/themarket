@@ -146,6 +146,20 @@
   button.btn:active { transform: scale(.97); }
   button.buy { background: #16a34a; color: #fff; }
   button.sell { background: #dc2626; color: #fff; }
+  button.short { background: #7c3aed; color: #fff; }
+  button.cover { background: #334155; color: #fff; }
+  .fut-box { margin-top: 14px; background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .fut-box h3 { font-size: 15px; margin-bottom: 4px; }
+  .fut-box p { color: var(--muted); font-size: 13px; line-height: 1.45; }
+  .fut-row { display: flex; gap: 8px; margin-top: 10px; }
+  .fut-row select { font: inherit; font-weight: 700; font-size: 13.5px;
+    color: var(--text); background: #232c40; border: 1px solid var(--line);
+    border-radius: 9px; padding: 8px 10px; cursor: pointer; }
+  .fut-row .btn { flex: 1; }
+  .close-x { font: inherit; font-weight: 800; font-size: 12.5px;
+    background: #232c40; color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 10px; cursor: pointer; margin-left: 10px; }
 
   /* ---------- dock nav ---------- */
   nav.dock {
@@ -414,6 +428,28 @@
       <button class="btn buy" id="buyBtn" onclick="doTrade('buy')">Buy</button>
       <button class="btn sell" id="sellBtn" onclick="doTrade('sell')">Sell</button>
     </div>
+    <div class="trade-row">
+      <button class="btn short" id="shortBtn" onclick="doTrade('short')">Short 📉</button>
+      <button class="btn cover" id="coverBtn" onclick="doTrade('cover')">Cover</button>
+    </div>
+    <div id="dShortInfo" style="color:var(--muted);font-size:13.5px;margin-top:8px;"></div>
+    <div class="fut-box">
+      <h3>Futures ⏳</h3>
+      <p>Bet on where the price goes with 5x leverage. Uses the amount above as the contract size; you lock up 20% as margin. Settles when the timer ends, or close early. If it moves ~18% against you, you're liquidated.</p>
+      <div class="fut-row">
+        <select id="futDir">
+          <option value="long">Long (up)</option>
+          <option value="short">Short (down)</option>
+        </select>
+        <select id="futHours">
+          <option value="1">1 hour</option>
+          <option value="6" selected>6 hours</option>
+          <option value="24">24 hours</option>
+        </select>
+        <button class="btn" id="futBtn" onclick="openFutures()">Open contract</button>
+      </div>
+      <div id="dFutInfo" style="color:var(--muted);font-size:13.5px;margin-top:8px;"></div>
+    </div>
     <div id="sheetErr"></div>
     <div id="dNews" style="margin-top:8px;"></div>
   </div>
@@ -611,11 +647,15 @@
         st.stocks.map(cardHTML).join('');
       gridBuilt = true;
     }
+    const shorted = {};
+    if (me && me.shorts) for (const sh of me.shorts) shorted[sh.sym] = sh;
     for (const s of all) {
       const own = document.getElementById('own-' + s.sym);
       const h = held[s.sym];
-      own.style.display = h ? '' : 'none';
+      const sh = shorted[s.sym];
+      own.style.display = (h || sh) ? '' : 'none';
       if (h) own.textContent = `● own ${fmtQty(h.n)}`;
+      else if (sh) own.textContent = `● short ${fmtQty(sh.n)} 📉`;
       if (s.real) {
         const pill = document.getElementById('live-' + s.sym);
         const live = st.realOpen || s.alwaysOpen;
@@ -656,6 +696,8 @@
     if (sigChanged('feed', st.feed))
       document.getElementById('feed').innerHTML = st.feed.length ? st.feed.map(f => {
         const t = new Date(f.ts * 1000).toLocaleTimeString('en-CA', {hour: '2-digit', minute: '2-digit'});
+        if (f.text)
+          return `<div class="feed-item"><span class="t" style="color:var(--dim);font-size:12.5px;margin-right:7px;">${t}</span><b>${f.name}</b> ${f.text}</div>`;
         return `<div class="feed-item"><span class="t" style="color:var(--dim);font-size:12.5px;margin-right:7px;">${t}</span><b>${f.name}</b> ${f.side === 'buy' ? 'bought' : 'sold'} <b>${fmtQty(f.n)} ${f.sym}</b> @ ${money(f.price)}</div>`;
       }).join('') : '<p style="color:var(--muted)">No trades yet. Be the first.</p>';
     if (sigChanged('board', st.board))
@@ -703,6 +745,26 @@
         <div class="sub ${plv >= 0 ? 'up' : 'down'}">${plv >= 0 ? '+' : '−'}${money(Math.abs(plv))} (${h.chg >= 0 ? '+' : ''}${h.chg.toFixed(1)}% · ${h.real ? 'today' : '15m'})</div></div>
       </div>`;
     }).join('') : '<p style="color:var(--muted)">No shares yet. The market tab is right there.</p>';
+    const shortRows = (me.shorts || []).map(sh =>
+      `<div class="hold-row" onclick="openSheet('${sh.sym}')">
+        <div class="grow"><div class="sym">${sh.sym} 📉</div>
+        <div class="sub">short ${fmtQty(sh.n)} · from ${money(sh.entry)} · ${money(sh.margin)} margin</div></div>
+        <div class="val"><b style="color:${sh.pnl >= 0 ? 'var(--up)' : 'var(--down)'}">${sh.pnl >= 0 ? '+' : '−'}${money(Math.abs(sh.pnl))}</b>
+        <div class="sub">short P/L</div></div>
+      </div>`).join('');
+    const futRows = (me.futures || []).map(f => {
+      const left = Math.max(0, f.expires - Date.now() / 1000);
+      const lh = Math.floor(left / 3600), lm = Math.floor(left % 3600 / 60);
+      return `<div class="hold-row">
+        <div class="grow"><div class="sym">${f.sym} ⏳ ${f.dir}</div>
+        <div class="sub">${money(f.notional)} at 5x · from ${money(f.entry)} · settles in ${lh}h ${lm}m</div></div>
+        <div class="val"><b style="color:${f.pnl >= 0 ? 'var(--up)' : 'var(--down)'}">${f.pnl >= 0 ? '+' : '−'}${money(Math.abs(f.pnl))}</b>
+        <div class="sub">futures P/L</div></div>
+        <button class="close-x" onclick="closeFutures('${f.id}')">Close</button>
+      </div>`;
+    }).join('');
+    if (shortRows || futRows)
+      document.getElementById('holdings').innerHTML += shortRows + futRows;
     // badges
     document.getElementById('badges').innerHTML = me.badges.map(b =>
       `<div class="badge ${b.earned ? '' : 'locked'}"><div class="bn">${b.earned ? '🏆 ' : '🔒 '}${b.name}</div><div class="bd">${b.desc}</div></div>`).join('');
@@ -739,6 +801,55 @@
       || state.stocks.find(s => s.sym === sym) || null;
   }
   function myHolding(sym) { return me ? me.holdings.find(h => h.sym === sym) : null; }
+  function myShort(sym) {
+    return me && me.shorts ? me.shorts.find(h => h.sym === sym) : null;
+  }
+  async function openFutures() {
+    if (tradeBusy) return;
+    const s = stockOf(detailSym);
+    const amt = parseFloat(document.getElementById('dQty').value);
+    const err = document.getElementById('sheetErr');
+    if (!s || !amt || amt <= 0) { err.textContent = 'Pick an amount first.'; return; }
+    const dollars = qtyMode === 'dollars' ? amt : amt * s.price;
+    const btn = document.getElementById('futBtn');
+    const btnText = btn.textContent;
+    tradeBusy = true; btn.disabled = true; btn.textContent = 'Opening…';
+    try {
+      const r = await api('/api/futures', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({sym: detailSym,
+          dir: document.getElementById('futDir').value,
+          hours: +document.getElementById('futHours').value,
+          dollars})});
+      const d = await r.json();
+      if (!r.ok) {
+        err.textContent = d.error || 'That contract did not go through.';
+        toast('⚠️ ' + err.textContent);
+        return;
+      }
+      err.textContent = '';
+      toast(`⏳ ${d.contract.hours}h ${d.contract.dir} futures on ${detailSym} — ${money(d.contract.notional)} at 5x`);
+      (d.newBadges || []).forEach((b, i) => setTimeout(() => toast('🏆 Achievement unlocked!'), 500 + i * 300));
+      await refreshMe();
+      if (state) renderState(state);
+      updateSheet(true);
+    } catch (e) {
+      toast('⚠️ Connection hiccup — check your contracts before retrying.');
+    } finally {
+      tradeBusy = false; btn.disabled = false; btn.textContent = btnText;
+    }
+  }
+  async function closeFutures(id) {
+    const r = await api('/api/futures', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({action: 'close', id})});
+    const d = await r.json();
+    if (!r.ok) { toast('⚠️ ' + (d.error || 'Could not close.')); return; }
+    toast(`Contract closed (${d.pnl >= 0 ? '+' : '−'}${money(Math.abs(d.pnl))})`);
+    await refreshMe();
+    if (state) renderState(state);
+    if (detailSym) updateSheet(true);
+  }
 
   let sheetHistory = null, sheetHistorySym = null;
   function effectiveHistory(s) {
@@ -871,13 +982,20 @@
       dollars > 0 ? `Buy · ${money(dollars)}` : 'Buy';
     document.getElementById('sellBtn').textContent =
       dollars > 0 ? `Sell · ${money(dollars)}` : 'Sell';
+    document.getElementById('shortBtn').textContent =
+      dollars > 0 ? `Short · ${money(dollars)} 📉` : 'Short 📉';
+    const sh = myShort(detailSym);
+    document.getElementById('coverBtn').textContent =
+      sh ? `Cover (${fmtQty(sh.n)} short)` : 'Cover';
+    document.getElementById('futBtn').textContent =
+      dollars > 0 ? `Open · ${money(dollars * 0.2)} margin` : 'Open contract';
   }
 
   function updateSheet(redraw) {
     const s = stockOf(detailSym);
     if (!s) return;
     const realClosed = s.real && !s.alwaysOpen && state && state.realOpen === false;
-    for (const id of ['buyBtn', 'sellBtn']) {
+    for (const id of ['buyBtn', 'sellBtn', 'shortBtn', 'coverBtn', 'futBtn']) {
       const b = document.getElementById(id);
       b.disabled = !!realClosed;
       b.style.opacity = realClosed ? '0.4' : '';
@@ -919,6 +1037,21 @@
     } else {
       earnBox.style.display = 'none';
     }
+    const sh = myShort(detailSym);
+    document.getElementById('dShortInfo').innerHTML = sh
+      ? `📉 You're short <b>${fmtQty(sh.n)} ${sh.sym}</b> from ${money(sh.entry)} — ` +
+        `<b style="color:${sh.pnl >= 0 ? 'var(--up)' : 'var(--down)'}">${sh.pnl >= 0 ? '+' : '−'}${money(Math.abs(sh.pnl))}</b> ` +
+        `(${money(sh.margin)} margin locked; liquidated if it rises ~45%)`
+      : 'Shorting: bet the price falls. Locks up 50% margin; you profit when it drops, and shorts pay dividends.';
+    const myFuts = (me && me.futures ? me.futures : [])
+      .filter(f => f.sym === detailSym);
+    document.getElementById('dFutInfo').innerHTML = myFuts.map(f => {
+      const left = Math.max(0, f.expires - Date.now() / 1000);
+      const lh = Math.floor(left / 3600), lm = Math.floor(left % 3600 / 60);
+      return `⏳ ${f.dir} ${money(f.notional)} @ ${money(f.entry)} — ` +
+        `<b style="color:${f.pnl >= 0 ? 'var(--up)' : 'var(--down)'}">${f.pnl >= 0 ? '+' : '−'}${money(Math.abs(f.pnl))}</b> · settles in ${lh}h ${lm}m` +
+        `<button class="close-x" onclick="closeFutures('${f.id}')">Close</button>`;
+    }).join('<br>');
     document.getElementById('dNews').innerHTML = s.real
       ? '<div class="news-item" style="color:var(--muted)">Real price, live from the actual market — no fake news here. The money is still fake though.</div>'
       : state.news.filter(n => n.sym === detailSym).slice(0, 3).map(n =>
@@ -960,19 +1093,22 @@
     // instead of an error. (Dollars mode already caps server-side.)
     let sellAll = false;
     let n = amt;
-    if (side === 'sell' && qtyMode === 'shares') {
-      const h = myHolding(detailSym);
+    if (qtyMode === 'shares' && (side === 'sell' || side === 'cover')) {
+      const h = side === 'sell' ? myHolding(detailSym) : myShort(detailSym);
       if (h && amt > h.n) { n = h.n; sellAll = true; }
     }
     qtyMemory[detailSym] = {mode: qtyMode, value: amt};
     const payload = qtyMode === 'dollars'
       ? {sym: detailSym, side, dollars: amt}
       : {sym: detailSym, side, n};
-    const btn = document.getElementById(side === 'buy' ? 'buyBtn' : 'sellBtn');
+    const btn = document.getElementById(
+      {buy: 'buyBtn', sell: 'sellBtn', short: 'shortBtn',
+       cover: 'coverBtn'}[side]);
     const btnText = btn.textContent;
     tradeBusy = true;
     btn.disabled = true;
-    btn.textContent = side === 'buy' ? 'Buying…' : 'Selling…';
+    btn.textContent = {buy: 'Buying…', sell: 'Selling…',
+                       short: 'Shorting…', cover: 'Covering…'}[side];
     try {
       const r = await api('/api/trade', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(payload)});
@@ -983,7 +1119,8 @@
         return;
       }
       err.textContent = '';
-      toast(`${side === 'buy' ? 'Bought' : 'Sold'} ${fmtQty(d.n)} ${detailSym} @ ${money(d.price)}${sellAll ? ' (everything you had)' : ''}`);
+      toast(`${{buy: 'Bought', sell: 'Sold', short: 'Shorted 📉',
+                 cover: 'Covered'}[side]} ${fmtQty(d.n)} ${detailSym} @ ${money(d.price)}${sellAll ? ' (everything you had)' : ''}`);
       (d.newBadges || []).forEach((b, i) => setTimeout(() => toast('🏆 Achievement unlocked!'), 500 + i * 300));
       await refreshMe();
       if (state) renderState(state);

@@ -135,6 +135,27 @@
   .board-row .who { flex: 1; } .board-row .who .gain { display: block; font-size: 12.5px; }
   .board-row.you { color: var(--up); }
   .board-row { cursor: pointer; }
+  .filter-chips { display: inline-flex; gap: 6px; margin-left: 10px;
+    flex-wrap: wrap; }
+  .filter-chips .chip { padding: 6px 12px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--line);
+    color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+  .filter-chips .chip.on { color: var(--text); border-color: var(--accent); }
+  .card .star { position: absolute; top: 8px; right: 10px; font-size: 17px;
+    line-height: 1; padding: 4px; color: var(--muted); cursor: pointer;
+    z-index: 2; }
+  .card .star.on { color: #facc15; }
+  .card { position: relative; }
+  .pref-row { display: flex; align-items: center; gap: 10px;
+    padding: 9px 0; border-bottom: 1px solid var(--line);
+    font-size: 14.5px; cursor: pointer; }
+  .pref-row:last-child { border-bottom: 0; }
+  .pref-row .grow { flex: 1; }
+  .pref-row .sub { display: block; color: var(--muted); font-size: 12.5px; }
+  .pref-row input[type=checkbox] { width: 20px; height: 20px;
+    accent-color: var(--accent); }
+  .pref-group { color: var(--muted); font-size: 12px; font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase; margin: 16px 0 2px; }
   .board-row:active { opacity: .7; }
   #playerWrap { position: fixed; inset: 0; z-index: 41;
     background: rgba(4,6,10,.6); display: flex; align-items: flex-end;
@@ -310,7 +331,13 @@
           <option value="week">This week</option>
           <option value="month">This month</option>
         </select>
+        <span class="filter-chips">
+          <button class="chip on" data-f="all" onclick="setFilter('all')">All</button>
+          <button class="chip" data-f="following" onclick="setFilter('following')">⭐ Following</button>
+          <button class="chip" data-f="owned" onclick="setFilter('owned')">Owned</button>
+        </span>
       </div>
+      <p class="sub hidden" id="filterEmpty" style="color:var(--muted);margin:10px 2px;"></p>
       <div class="section-head"><h2>The joke economy</h2><span class="sub">fake prices, real bragging rights</span></div>
       <div class="grid" id="cards">
         <div class="skeleton"></div><div class="skeleton"></div>
@@ -352,6 +379,7 @@
           Get a notification when a stock you own makes the news or moves 12%+ in a day.
           On iPhone this works once the app is added to your home screen.</p>
         <button class="btn" id="alertBtn" onclick="enableAlerts()">Turn on alerts</button>
+        <div id="notifySettings"></div>
       </div>
       <div class="panel">
         <h2>Achievements</h2>
@@ -405,6 +433,7 @@
     <div class="head">
       <span class="sym" id="dSym">—</span>
       <span class="name" id="dName">—</span>
+      <button class="x" id="dFollow" title="Follow" onclick="toggleFollow(detailSym)">☆</button>
       <button class="x" onclick="closeSheet()">✕</button>
     </div>
     <div class="big-price" id="dPrice">—</div>
@@ -600,6 +629,38 @@
     'month': {mins: 43200, label: 'this month', field: 'chgMonth'},
   };
   let cardPeriod = localStorage.getItem('market_card_period') || '15m';
+  let cardFilter = 'all';
+  function setFilter(f) {
+    cardFilter = f;
+    document.querySelectorAll('.filter-chips .chip').forEach(c =>
+      c.classList.toggle('on', c.dataset.f === f));
+    if (state) renderState(state);
+  }
+  async function toggleFollow(sym) {
+    if (!sym || !me) return;
+    const on = !(me.following || []).includes(sym);
+    me.following = on ? [...(me.following || []), sym]
+                      : (me.following || []).filter(x => x !== sym);
+    if (state) renderState(state);
+    updateSheetFollow();
+    toast(on ? `⭐ Following ${sym}` : `Unfollowed ${sym}`);
+    try {
+      const r = await api('/api/follow', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({sym, on})});
+      const d = await r.json();
+      if (d.following) me.following = d.following;
+    } catch (e) {}
+    if (state) renderState(state);
+    updateSheetFollow();
+  }
+  function updateSheetFollow() {
+    const b = document.getElementById('dFollow');
+    if (!b || !detailSym) return;
+    const on = me && (me.following || []).includes(detailSym);
+    b.textContent = on ? '⭐' : '☆';
+    b.style.color = on ? '#facc15' : '';
+  }
   if (!PERIODS[cardPeriod]) cardPeriod = '15m';
   function chgOf(s) { return s[PERIODS[cardPeriod].field] ?? s.chg; }
   let sparkData = {}, sparkFetchedAt = 0, sparkMins = null, sparkVer = 0;
@@ -661,7 +722,8 @@
     // grids: built once; ticks update price/%/sparkline in place so
     // the cards don't re-animate or flicker every 5 seconds
     const cardHTML = (s, i) =>
-      `<button class="card" style="animation-delay:${i * 45}ms" onclick="openSheet('${s.sym}')">
+      `<button class="card" id="card-${s.sym}" style="animation-delay:${i * 45}ms" onclick="openSheet('${s.sym}')">
+        <span class="star" id="star-${s.sym}" onclick="event.stopPropagation();toggleFollow('${s.sym}')">☆</span>
         <div class="sym">${s.sym}${s.real ? `<span class="live-pill" id="live-${s.sym}">● LIVE</span>` : ''}<span class="own-dot" id="own-${s.sym}" style="display:none"></span></div>
         <div class="name">${s.name}</div>
         <div class="price" id="p-${s.sym}">${money(s.price)}</div>
@@ -677,7 +739,19 @@
     }
     const shorted = {};
     if (me && me.shorts) for (const sh of me.shorts) shorted[sh.sym] = sh;
+    const following = new Set(me ? me.following || [] : []);
+    let visible = 0;
     for (const s of all) {
+      const star = document.getElementById('star-' + s.sym);
+      const isF = following.has(s.sym);
+      star.textContent = isF ? '⭐' : '☆';
+      star.classList.toggle('on', isF);
+      const card = document.getElementById('card-' + s.sym);
+      const show = cardFilter === 'all'
+        || (cardFilter === 'following' && isF)
+        || (cardFilter === 'owned' && (held[s.sym] || shorted[s.sym]));
+      card.style.display = show ? '' : 'none';
+      if (show) visible++;
       const own = document.getElementById('own-' + s.sym);
       const h = held[s.sym];
       const sh = shorted[s.sym];
@@ -714,6 +788,13 @@
         drawChart(cv, series, {up, evenX: true});
       }
     }
+    const fe = document.getElementById('filterEmpty');
+    if (cardFilter !== 'all' && visible === 0) {
+      fe.textContent = cardFilter === 'following'
+        ? 'Nothing followed yet — tap the ☆ on any stock.'
+        : 'You don\'t own anything yet.';
+      fe.classList.remove('hidden');
+    } else fe.classList.add('hidden');
     // news + feed + board: only rebuilt when they actually change
     const kindIcon = {news: '🗞️', dividend: '💰', split: '✂️'};
     if (sigChanged('news', st.news))
@@ -752,6 +833,7 @@
     const plEl = document.getElementById('pPL');
     plEl.textContent = (pl >= 0 ? '+' : '−') + money(Math.abs(pl)).slice(0);
     plEl.style.color = pl >= 0 ? 'var(--up)' : 'var(--down)';
+    renderNotifySettings();
     const st = me.stats || {};
     const setStat = (id, val) => {
       const el = document.getElementById(id);
@@ -996,6 +1078,7 @@
       mem ? mem.value : (qtyMode === 'dollars' ? 50 : 1);
     document.getElementById('sheetErr').textContent = '';
     document.getElementById('sheetWrap').classList.remove('hidden');
+    updateSheetFollow();
     syncQtyModeUI();
     updateSheet(true);
   }
@@ -1269,6 +1352,91 @@
     const pad = '='.repeat((4 - b64.length % 4) % 4);
     const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
     return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+  }
+
+  const NOTIFY_UI = [
+    ['News headlines', [
+      ['headline_held', 'Stocks I own', 'Headline hits a stock in my portfolio'],
+      ['headline_followed', 'Stocks I follow ⭐', 'Headline hits a followed stock'],
+      ['headline_any', 'Every headline', 'Literally all of them. Unhinged.'],
+    ]],
+    ['Big moves (±12% in a day)', [
+      ['move_held', 'Stocks I own', ''],
+      ['move_followed', 'Stocks I follow ⭐', ''],
+      ['move_any', 'Any stock', 'Every big mover, owned or not'],
+    ]],
+    ['My money', [
+      ['dividend', 'Dividends', 'When a dividend lands in my cash'],
+      ['split', 'Stock splits', '2-for-1 splits on owned/followed stocks'],
+      ['liquidation', 'Liquidations 💀', 'Short or futures margin call'],
+      ['futures_settle', 'Futures settling', 'Contract expires and pays out'],
+      ['paycheque', 'Daily paycheque', 'Midnight reminder that $10 is waiting'],
+    ]],
+    ['Other people', [
+      ['leaderboard', 'Leaderboard shake-ups 👑', 'Someone passes me, or I take #1'],
+      ['trade_mine', 'Trades in my stocks', 'Someone trades a stock I own or follow'],
+      ['trade_any', 'Every trade', 'The whole trade feed, as notifications'],
+      ['new_player', 'New traders', 'Someone joins The Market'],
+    ]],
+    ['Me', [
+      ['achievement', 'Achievements 🏆', 'When I unlock one'],
+      ['quiet', 'Quiet hours', 'No notifications 9:30 PM – 6:30 AM'],
+    ]],
+  ];
+  let notifySig = '';
+  function renderNotifySettings() {
+    if (!me || !me.notify) return;
+    const sig = JSON.stringify(me.notify);
+    if (sig === notifySig) return;
+    notifySig = sig;
+    const p = me.notify;
+    let html = '';
+    for (const [group, items] of NOTIFY_UI) {
+      html += `<div class="pref-group">${group}</div>`;
+      for (const [key, label, sub] of items)
+        html += `<label class="pref-row"><span class="grow">${label}` +
+          (sub ? `<span class="sub">${sub}</span>` : '') +
+          `</span><input type="checkbox" ${p[key] ? 'checked' : ''} ` +
+          `onchange="setNotifyPref('${key}', this.checked)"></label>`;
+    }
+    html += `<div class="pref-group">How often</div>
+      <label class="pref-row"><span class="grow">Notification pace
+      <span class="sub">Chill = max 1 per 10 min · Normal = 1 per 2 min · Unhinged = no limit</span></span>
+      <select onchange="setNotifyPref('frequency', this.value)" style="font:inherit;padding:6px;border-radius:8px;background:var(--panel2);color:var(--text);border:1px solid var(--line);">
+        <option value="chill" ${p.frequency === 'chill' ? 'selected' : ''}>Chill</option>
+        <option value="normal" ${p.frequency === 'normal' ? 'selected' : ''}>Normal</option>
+        <option value="unhinged" ${p.frequency === 'unhinged' ? 'selected' : ''}>Unhinged</option>
+      </select></label>
+      <button class="btn" style="margin-top:14px;" onclick="notifyEverything()">🔥 Turn on literally everything</button>`;
+    document.getElementById('notifySettings').innerHTML = html;
+  }
+  async function setNotifyPref(key, val) {
+    if (!me) return;
+    me.notify = {...me.notify, [key]: val};
+    notifySig = JSON.stringify(me.notify);
+    try {
+      const r = await api('/api/notify-prefs', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({prefs: {[key]: val}})});
+      const d = await r.json();
+      if (d.notify) { me.notify = d.notify; notifySig = ''; renderNotifySettings(); }
+    } catch (e) {}
+  }
+  async function notifyEverything() {
+    const prefs = {};
+    for (const [, items] of NOTIFY_UI)
+      for (const [key] of items) prefs[key] = key !== 'quiet';
+    prefs.frequency = 'unhinged';
+    me.notify = {...me.notify, ...prefs};
+    notifySig = ''; renderNotifySettings();
+    toast('🔥 Everything on. No quiet hours. Godspeed.');
+    try {
+      const r = await api('/api/notify-prefs', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({prefs})});
+      const d = await r.json();
+      if (d.notify) { me.notify = d.notify; notifySig = ''; renderNotifySettings(); }
+    } catch (e) {}
   }
 
   async function enableAlerts() {

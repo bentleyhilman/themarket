@@ -58,6 +58,8 @@
   .live { color: var(--up); font-size: 12px; font-weight: 800; letter-spacing: .06em; }
   .live .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
     background: var(--up); margin-right: 5px; animation: pulse 1.6s infinite; vertical-align: 1px; }
+  .live.closed { color: var(--down); }
+  .live.closed .dot { background: var(--down); animation: none; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
   .top-stats { margin-left: auto; display: flex; gap: 18px; align-items: center; }
   .top-stats .stat { text-align: right; }
@@ -234,7 +236,7 @@
     <div class="top-in">
       <img src="https://benleeservers.taild1044c.ts.net:10000/stocks/icons/icon-192.png" alt="">
       <div class="brand">the <span class="dim">market</span></div>
-      <span class="live"><span class="dot"></span>LIVE</span>
+      <span class="live" id="liveBadge"><span class="dot"></span>LIVE</span>
       <div class="top-stats">
         <div class="stat"><b id="tCash">—</b><span>cash</span></div>
         <div class="stat worth"><b id="tWorth">—</b><span>net worth</span></div>
@@ -354,8 +356,8 @@
       </div>
     </div>
     <div class="trade-row">
-      <button class="btn buy" onclick="doTrade('buy')">Buy</button>
-      <button class="btn sell" onclick="doTrade('sell')">Sell</button>
+      <button class="btn buy" id="buyBtn" onclick="doTrade('buy')">Buy</button>
+      <button class="btn sell" id="sellBtn" onclick="doTrade('sell')">Sell</button>
     </div>
     <div id="sheetErr"></div>
     <div id="dNews" style="margin-top:8px;"></div>
@@ -468,10 +470,19 @@
     state = st;
     document.getElementById('tape').innerHTML = tapeHTML(st);
     const moodEl = document.getElementById('mood');
-    const moodTxt = st.mood > 0.35 ? '<b>Risk-on.</b> Everything is climbing and everyone is a genius.'
-      : st.mood < -0.35 ? '<b>Risk-off.</b> Red everywhere. Beautiful.'
-      : '<b>Choppy waters.</b> No clear direction — the market is making it up as it goes.';
-    moodEl.innerHTML = 'Market mood: ' + moodTxt;
+    const badge = document.getElementById('liveBadge');
+    if (st.open === false) {
+      badge.classList.add('closed');
+      badge.innerHTML = '<span class="dot"></span>CLOSED';
+      moodEl.innerHTML = '<b>The market is closed.</b> Trading runs 6:00 AM to 9:00 PM — prices are frozen until the open.';
+    } else {
+      badge.classList.remove('closed');
+      badge.innerHTML = '<span class="dot"></span>LIVE';
+      const moodTxt = st.mood > 0.35 ? '<b>Risk-on.</b> Everything is climbing and everyone is a genius.'
+        : st.mood < -0.35 ? '<b>Risk-off.</b> Red everywhere. Beautiful.'
+        : '<b>Choppy waters.</b> No clear direction — the market is making it up as it goes.';
+      moodEl.innerHTML = 'Market mood: ' + moodTxt;
+    }
     const held = {};
     if (me) for (const h of me.holdings) held[h.sym] = h;
     const cards = document.getElementById('cards');
@@ -622,6 +633,17 @@
   function updateSheet(redraw) {
     const s = stockOf(detailSym);
     if (!s) return;
+    const closed = state && state.open === false;
+    for (const id of ['buyBtn', 'sellBtn']) {
+      const b = document.getElementById(id);
+      b.disabled = !!closed;
+      b.style.opacity = closed ? '0.4' : '';
+    }
+    const errEl = document.getElementById('sheetErr');
+    if (closed) errEl.textContent =
+      'Market closed — trading runs 6:00 AM to 9:00 PM.';
+    else if (errEl.textContent.startsWith('Market closed'))
+      errEl.textContent = '';
     const h = myHolding(detailSym);
     document.getElementById('dSym').textContent = s.sym;
     document.getElementById('dName').textContent = s.name;

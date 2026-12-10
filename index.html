@@ -361,9 +361,11 @@
     || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   const APP_BASE = location.pathname.replace(/\/?$/, '').replace(/\/index\.html$/, '');
   const API = ON_SERVER ? APP_BASE : SERVER_ORIGIN;
-  const WS_URL = ON_SERVER
+  const WS_BASE = ON_SERVER
     ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + APP_BASE + '/ws'
     : SERVER_ORIGIN.replace('https:', 'wss:') + '/ws';
+  const savedToken = () => localStorage.getItem('market_token') || '';
+  const WS_URL = () => WS_BASE + (savedToken() ? '?t=' + encodeURIComponent(savedToken()) : '');
 
   const money = x => '$' + x.toLocaleString('en-CA', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const ALLOC_COLORS = ['#22c55e','#38bdf8','#f59e0b','#f472b6','#a78bfa','#f87171','#facc15','#34d399'];
@@ -371,8 +373,11 @@
   let detailSym = null, detailRange = 60, hoverIdx = null;
   const qtyMemory = {};
 
-  async function api(path, opts) {
-    return fetch(API + path, {credentials: 'include', ...opts});
+  async function api(path, opts = {}) {
+    const headers = {...(opts.headers || {})};
+    const t = savedToken();
+    if (t) headers['Authorization'] = 'Bearer ' + t;
+    return fetch(API + path, {credentials: 'include', ...opts, headers});
   }
 
   function toast(text, ms = 4200) {
@@ -664,6 +669,8 @@
       document.getElementById('gErr').textContent = 'That sign-in did not check out — try again.';
       return;
     }
+    const d = await r.json();
+    if (d.token) localStorage.setItem('market_token', d.token);
     enterApp();
   }
 
@@ -676,6 +683,7 @@
 
   async function logout() {
     await api('/api/logout', {method: 'POST'});
+    localStorage.removeItem('market_token');
     location.reload();
   }
 
@@ -714,7 +722,7 @@
 
   /* ---------------- live ---------------- */
   function connect() {
-    const ws = new WebSocket(WS_URL);
+    const ws = new WebSocket(WS_URL());
     ws.onmessage = ev => {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'state') renderState(msg);

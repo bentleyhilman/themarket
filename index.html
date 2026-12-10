@@ -676,11 +676,26 @@
   }
   function myHolding(sym) { return me ? me.holdings.find(h => h.sym === sym) : null; }
 
+  let sheetHistory = null, sheetHistorySym = null;
+  function effectiveHistory(s) {
+    // Full series fetched when the sheet opened, extended with the
+    // live price as ticks arrive. Falls back to the sparkline data.
+    if (!sheetHistory || sheetHistorySym !== s.sym) return s.history;
+    const last = sheetHistory[sheetHistory.length - 1];
+    const now = Date.now() / 1000;
+    if (!last || now - last.t >= 4)
+      sheetHistory.push({t: Math.floor(now), p: s.price});
+    else
+      last.p = s.price;
+    if (sheetHistory.length > 4000) sheetHistory = sheetHistory.slice(-4000);
+    return sheetHistory;
+  }
   function rangeHistory(s) {
-    if (!detailRange) return s.history;
+    const hist = effectiveHistory(s);
+    if (!detailRange) return hist;
     const cutoff = Date.now() / 1000 - detailRange * 60;
-    const h = s.history.filter(p => p.t >= cutoff);
-    return h.length >= 2 ? h : s.history.slice(-2);
+    const h = hist.filter(p => p.t >= cutoff);
+    return h.length >= 2 ? h : hist.slice(-2);
   }
 
   let sheetLastSym = null, sheetLastPrice = null;
@@ -688,6 +703,15 @@
   function openSheet(sym) {
     detailSym = sym; hoverIdx = null;
     sheetLastSym = null; sheetLastPrice = null;
+    sheetHistory = null; sheetHistorySym = sym;
+    api('/api/history?sym=' + encodeURIComponent(sym))
+      .then(r => r.json())
+      .then(d => {
+        if (detailSym === sym && d.history) {
+          sheetHistory = d.history;
+          updateSheet(true);
+        }
+      }).catch(() => {});
     const s = stockOf(sym);
     const mem = qtyMemory[sym];
     qtyMode = mem ? mem.mode : (s && s.real ? 'dollars' : 'shares');

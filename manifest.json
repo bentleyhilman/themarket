@@ -1,0 +1,28 @@
+{
+ "background_color": "#0b0e14",
+ "description": "A live joke stock market. Joke companies, real chaos.",
+ "display": "standalone",
+ "icons": [
+  {
+   "sizes": "192x192",
+   "src": "https://benleeservers.taild1044c.ts.net:10000/stocks/icons/icon-192.png",
+   "type": "image/png"
+  },
+  {
+   "sizes": "512x512",
+   "src": "https://benleeservers.taild1044c.ts.net:10000/stocks/icons/icon-512.png",
+   "type": "image/png"
+  },
+  {
+   "purpose": "maskable",
+   "sizes": "512x512",
+   "src": "https://benleeservers.taild1044c.ts.net:10000/stocks/icons/icon-512.png",
+   "type": "image/png"
+  }
+ ],
+ "name": "The Market",
+ "scope": ".",
+ "short_name": "Market",
+ "start_url": ".",
+ "theme_color": "#0b0e14"
+}

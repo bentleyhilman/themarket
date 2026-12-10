@@ -2,110 +2,360 @@
 <html lang="en-CA">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Market — BenLee Servers</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Market</title>
 <meta name="description" content="A live joke stock market. Joke companies, real chaos.">
+<meta name="theme-color" content="#0b0e14">
+<link rel="manifest" href="https://benleeservers.taild1044c.ts.net:10000/stocks/manifest.json">
+<link rel="icon" href="https://benleeservers.taild1044c.ts.net:10000/stocks/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="https://benleeservers.taild1044c.ts.net:10000/stocks/icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="https://benleeservers.taild1044c.ts.net:10000/stocks/icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Market">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
-  :root { color-scheme: dark; }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    color-scheme: dark;
+    --bg: #0b0e14; --panel: #131824; --panel2: #171e2e; --line: #232c40;
+    --text: #e8ecf3; --muted: #9aa7bc; --dim: #5f6b82;
+    --up: #4ade80; --down: #f87171; --accent: #22c55e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
-    background: #0b0e14; color: #e8ecf3; min-height: 100vh;
-    padding: 28px 18px 48px;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
-  .wrap { max-width: 1020px; margin: 0 auto; }
-  header.top { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-  h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
-  h1 .dim { color: #5f6b82; }
-  .live { color: #4ade80; font-size: 13px; font-weight: 700; }
-  .live .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-    background: #4ade80; margin-right: 5px; animation: pulse 1.6s infinite; }
-  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
-  .sub { color: #9aa7bc; margin-top: 4px; font-size: 15px; }
-  .bar {
-    margin-top: 20px; background: #131824; border: 1px solid #232c40;
-    border-radius: 16px; padding: 16px 20px;
-    display: flex; gap: 26px; flex-wrap: wrap; align-items: center;
+  .hidden { display: none !important; }
+
+  /* ---------- login gate ---------- */
+  #gate {
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    padding: 24px; animation: fadeUp .6s ease both;
   }
-  .bar .stat b { display: block; font-size: 20px; }
-  .bar .stat span { color: #9aa7bc; font-size: 13px; }
-  .bar .spacer { flex: 1; }
-  button {
-    font: inherit; font-weight: 700; border: 0; border-radius: 10px;
-    padding: 9px 16px; cursor: pointer; background: #232c40; color: #e8ecf3;
+  #gate img { width: 104px; height: 104px; border-radius: 24px;
+    box-shadow: 0 18px 50px rgba(34,197,94,.35); }
+  #gate h1 { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; margin-top: 22px; }
+  #gate h1 .dim { color: var(--dim); }
+  #gate p { color: var(--muted); margin: 10px 0 28px; max-width: 340px; line-height: 1.5; }
+  #gate .fine { margin-top: 22px; color: var(--dim); font-size: 13px; max-width: 300px; line-height: 1.5; }
+  #gErr { color: var(--down); min-height: 20px; margin-top: 14px; font-size: 14px; }
+
+  /* ---------- app chrome ---------- */
+  header.top {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(11,14,20,.82); backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
   }
-  button.buy { background: #16a34a; color: #fff; }
-  button.sell { background: #dc2626; color: #fff; }
-  button:active { transform: scale(.97); }
-  input {
-    font: inherit; background: #0b0e14; color: #e8ecf3;
-    border: 1px solid #232c40; border-radius: 10px; padding: 9px 12px;
-  }
-  .grid {
-    margin-top: 20px; display: grid; gap: 14px;
-    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
-  }
+  .top-in { max-width: 1060px; margin: 0 auto; padding: 12px 18px;
+    display: flex; align-items: center; gap: 12px; }
+  .top-in img { width: 34px; height: 34px; border-radius: 9px; }
+  .top-in .brand { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .top-in .brand .dim { color: var(--dim); }
+  .live { color: var(--up); font-size: 12px; font-weight: 800; letter-spacing: .06em; }
+  .live .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--up); margin-right: 5px; animation: pulse 1.6s infinite; vertical-align: 1px; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+  .top-stats { margin-left: auto; display: flex; gap: 18px; align-items: center; }
+  .top-stats .stat { text-align: right; }
+  .top-stats .stat b { display: block; font-size: 16px; }
+  .top-stats .stat span { color: var(--muted); font-size: 11.5px; }
+  .user-chip { display: flex; align-items: center; gap: 8px; }
+  .user-chip img { width: 30px; height: 30px; border-radius: 50%; }
+  @media (max-width: 560px) { .top-stats .stat.worth { display: none; } }
+
+  .tape { overflow: hidden; border-bottom: 1px solid var(--line);
+    background: var(--panel); white-space: nowrap; }
+  .tape-track { display: inline-block; padding: 7px 0; animation: tape 40s linear infinite; }
+  .tape span { margin: 0 18px; font-size: 13px; font-weight: 700; }
+  @keyframes tape { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 20px 18px 10px; }
+  .view { animation: fadeUp .35s ease both; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  .mood { color: var(--muted); font-size: 14.5px; margin-bottom: 14px; }
+  .mood b { color: var(--text); }
+
+  .grid { display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); }
   .card {
-    background: #131824; border: 1px solid #232c40; border-radius: 16px;
-    padding: 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+    padding: 16px; cursor: pointer; text-align: left; width: 100%; color: inherit; font: inherit;
+    transition: transform .15s ease, border-color .15s ease;
+    animation: fadeUp .45s ease both;
   }
-  .card .sym { font-weight: 800; font-size: 17px; }
-  .card .name { color: #9aa7bc; font-size: 13px; min-height: 17px; }
-  .card .price { font-size: 26px; font-weight: 800; margin-top: 8px; }
-  .card .chg { font-size: 14px; font-weight: 700; }
-  .up { color: #4ade80; } .down { color: #f87171; }
-  .card canvas { width: 100%; height: 38px; margin-top: 8px; display: block; }
-  .card .trade { display: flex; gap: 7px; margin-top: 12px; }
-  .card .trade input { width: 58px; padding: 7px 9px; }
-  .card .trade button { padding: 7px 12px; flex: 1; }
-  .card .own { color: #9aa7bc; font-size: 13px; margin-top: 9px; min-height: 16px; }
-  .cols { display: grid; gap: 14px; margin-top: 20px;
-    grid-template-columns: 1fr; }
-  @media (min-width: 760px) { .cols { grid-template-columns: 1.5fr 1fr; } }
-  .panel { background: #131824; border: 1px solid #232c40; border-radius: 16px; padding: 18px 20px; }
-  .panel h2 { font-size: 17px; margin-bottom: 12px; }
-  .news-item { padding: 8px 0; border-bottom: 1px solid #1b2334; font-size: 14.5px; }
+  .card:hover { transform: translateY(-3px); border-color: #3d4f77; }
+  .card .sym { font-weight: 800; font-size: 17px; display: flex; justify-content: space-between; }
+  .card .sym .own-dot { color: var(--accent); font-size: 12px; font-weight: 700; }
+  .card .name { color: var(--muted); font-size: 13px; min-height: 17px; }
+  .card .price { font-size: 27px; font-weight: 800; margin-top: 7px; }
+  .card .chg { font-size: 14px; font-weight: 700; margin-top: 1px; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .card canvas { width: 100%; height: 42px; margin-top: 9px; display: block; }
+  .flash-up { animation: fup .8s; } .flash-down { animation: fdown .8s; }
+  @keyframes fup { 0% { color: var(--up); } 100% { } }
+  @keyframes fdown { 0% { color: var(--down); } 100% { } }
+
+  .panel { background: var(--panel); border: 1px solid var(--line);
+    border-radius: 18px; padding: 18px 20px; margin-bottom: 14px; }
+  .panel h2 { font-size: 16.5px; margin-bottom: 12px; }
+  .stats-row { display: flex; gap: 26px; flex-wrap: wrap; }
+  .stats-row .stat b { display: block; font-size: 22px; }
+  .stats-row .stat span { color: var(--muted); font-size: 12.5px; }
+  .alloc { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 14px; background: var(--panel2); }
+  .alloc div { height: 100%; transition: width .6s ease; }
+  .hold-row { display: flex; align-items: center; gap: 10px; padding: 10px 0;
+    border-bottom: 1px solid #1b2334; cursor: pointer; }
+  .hold-row:last-child { border-bottom: 0; }
+  .hold-row .grow { flex: 1; }
+  .hold-row .sym { font-weight: 800; }
+  .hold-row .sub { color: var(--muted); font-size: 13px; }
+  .hold-row .val { text-align: right; }
+  .news-item { padding: 9px 0; border-bottom: 1px solid #1b2334; font-size: 14.5px; line-height: 1.45; }
   .news-item:last-child { border-bottom: 0; }
-  .news-item .t { color: #5f6b82; font-size: 12.5px; margin-right: 7px; }
+  .news-item .t { color: var(--dim); font-size: 12.5px; margin-right: 7px; }
   .news-item .s { font-weight: 800; }
-  .board-row { display: flex; justify-content: space-between; padding: 7px 0;
+  .feed-item { padding: 7px 0; border-bottom: 1px solid #1b2334; font-size: 14px; color: var(--muted); }
+  .feed-item:last-child { border-bottom: 0; }
+  .feed-item b { color: var(--text); }
+  .board-row { display: flex; align-items: baseline; gap: 10px; padding: 9px 0;
     border-bottom: 1px solid #1b2334; font-size: 15px; }
   .board-row:last-child { border-bottom: 0; }
-  .auth { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
-  .err { color: #f87171; font-size: 14px; width: 100%; min-height: 18px; }
-  .flash-up { animation: fup .8s; } .flash-down { animation: fdown .8s; }
-  @keyframes fup { 0% { color: #4ade80; } 100% { } }
-  @keyframes fdown { 0% { color: #f87171; } 100% { } }
-  footer { margin-top: 34px; color: #414c61; font-size: 13px; text-align: center; }
+  .board-row .who { flex: 1; } .board-row .who .gain { display: block; font-size: 12.5px; }
+  .board-row.you { color: var(--up); }
+  .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .badge { background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  .badge .bn { font-weight: 800; font-size: 14.5px; }
+  .badge .bd { color: var(--muted); font-size: 12.5px; margin-top: 3px; line-height: 1.4; }
+  .badge.locked { opacity: .42; }
+  button.btn {
+    font: inherit; font-weight: 700; border: 0; border-radius: 11px;
+    padding: 10px 18px; cursor: pointer; background: #232c40; color: var(--text);
+  }
+  button.btn:active { transform: scale(.97); }
+  button.buy { background: #16a34a; color: #fff; }
+  button.sell { background: #dc2626; color: #fff; }
+
+  /* ---------- dock nav ---------- */
+  nav.dock {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 30;
+    background: rgba(23,30,46,.92); backdrop-filter: blur(14px);
+    border: 1px solid var(--line); border-radius: 999px;
+    display: flex; padding: 5px; gap: 2px;
+    box-shadow: 0 14px 40px rgba(0,0,0,.5);
+  }
+  nav.dock button {
+    font: inherit; font-weight: 700; font-size: 14px; border: 0; cursor: pointer;
+    background: transparent; color: var(--muted); border-radius: 999px; padding: 9px 16px;
+    transition: all .2s ease;
+  }
+  nav.dock button.active { background: var(--accent); color: #fff; }
+
+  /* ---------- detail sheet ---------- */
+  #sheetWrap { position: fixed; inset: 0; z-index: 40; background: rgba(4,6,10,.6);
+    backdrop-filter: blur(3px); display: flex; align-items: flex-end; justify-content: center; }
+  @media (min-width: 700px) { #sheetWrap { align-items: center; } }
+  #sheet { background: var(--panel); width: 100%; max-width: 560px; max-height: 92vh;
+    overflow-y: auto; border-radius: 22px 22px 0 0; padding: 22px;
+    animation: sheetUp .3s cubic-bezier(.2,.9,.3,1) both; }
+  @media (min-width: 700px) { #sheet { border-radius: 22px; } }
+  @keyframes sheetUp { from { transform: translateY(46px); opacity: 0; } to { transform: none; opacity: 1; } }
+  #sheet .head { display: flex; align-items: baseline; gap: 10px; }
+  #sheet .head .sym { font-size: 24px; font-weight: 800; }
+  #sheet .head .name { color: var(--muted); }
+  #sheet .x { margin-left: auto; background: var(--panel2); border: 0; color: var(--text);
+    width: 34px; height: 34px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+  #sheet .big-price { font-size: 36px; font-weight: 800; margin-top: 8px; }
+  #bigChart { width: 100%; height: 190px; display: block; margin-top: 10px;
+    background: var(--panel2); border-radius: 14px; touch-action: none; }
+  .ranges { display: flex; gap: 6px; margin-top: 10px; }
+  .ranges button { flex: 1; font: inherit; font-weight: 700; font-size: 13px; padding: 7px 0;
+    border-radius: 9px; border: 1px solid var(--line); background: transparent;
+    color: var(--muted); cursor: pointer; }
+  .ranges button.active { background: #232c40; color: var(--text); }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .stat-grid .sg { background: var(--panel2); border-radius: 12px; padding: 10px 12px; }
+  .stat-grid .sg b { display: block; font-size: 15.5px; }
+  .stat-grid .sg span { color: var(--muted); font-size: 11.5px; }
+  .qty-row { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
+  .qty-row .stepper { display: flex; align-items: center; gap: 2px; background: var(--panel2);
+    border-radius: 11px; padding: 3px; }
+  .qty-row .stepper button { width: 36px; height: 36px; border: 0; border-radius: 8px;
+    background: #232c40; color: var(--text); font-size: 18px; font-weight: 800; cursor: pointer; }
+  .qty-row .stepper input { width: 56px; text-align: center; background: transparent; border: 0;
+    color: var(--text); font: inherit; font-weight: 800; font-size: 16px; }
+  .chips { display: flex; gap: 6px; }
+  .chips button { font: inherit; font-size: 13px; font-weight: 700; padding: 8px 12px;
+    border-radius: 999px; border: 1px solid var(--line); background: transparent;
+    color: var(--muted); cursor: pointer; }
+  .trade-row { display: flex; gap: 10px; margin-top: 14px; }
+  .trade-row button { flex: 1; padding: 14px; font-size: 16px; border-radius: 13px; }
+  #sheetErr { color: var(--down); min-height: 19px; font-size: 14px; margin-top: 10px; }
+
+  /* ---------- toasts ---------- */
+  #toasts { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%;
+    transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column;
+    gap: 8px; width: min(92vw, 420px); }
+  .toast { background: #1c2537; border: 1px solid #33415e; color: var(--text);
+    border-radius: 14px; padding: 12px 16px; font-size: 14.5px; font-weight: 600;
+    box-shadow: 0 12px 34px rgba(0,0,0,.45); animation: toastIn .35s cubic-bezier(.2,.9,.3,1) both; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-12px) scale(.97); } to { opacity: 1; transform: none; } }
+  .skeleton { border-radius: 18px; background: linear-gradient(100deg, var(--panel) 40%, var(--panel2) 50%, var(--panel) 60%);
+    background-size: 200% 100%; animation: shimmer 1.3s infinite; height: 168px; }
+  @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -80% 0; } }
 </style>
 </head>
 <body>
-<div class="wrap">
+
+<div id="toasts"></div>
+
+<!-- LOGIN GATE -->
+<div id="gate">
+  <img src="https://benleeservers.taild1044c.ts.net:10000/stocks/icons/icon-512.png" alt="The Market icon">
+  <h1>the <span class="dim">market</span></h1>
+  <p>A live joke stock market. Toast Industries, the Popularity of Water, Warmth — prices move every few seconds and the news is fake but the bragging rights are real.</p>
+  <div id="gBtn"></div>
+  <div id="gErr"></div>
+  <p class="fine">Sign in with Google to trade. Everyone starts with $1,000 of fake money. Nothing here is real, especially the financial advice.</p>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
   <header class="top">
-    <h1>the <span class="dim">market</span></h1>
-    <span class="live"><span class="dot"></span>LIVE</span>
+    <div class="top-in">
+      <img src="https://benleeservers.taild1044c.ts.net:10000/stocks/icons/icon-192.png" alt="">
+      <div class="brand">the <span class="dim">market</span></div>
+      <span class="live"><span class="dot"></span>LIVE</span>
+      <div class="top-stats">
+        <div class="stat"><b id="tCash">—</b><span>cash</span></div>
+        <div class="stat worth"><b id="tWorth">—</b><span>net worth</span></div>
+        <div class="user-chip"><img id="tPic" alt=""><span id="tName"></span></div>
+      </div>
+    </div>
+    <div class="tape"><div class="tape-track" id="tape"></div></div>
   </header>
-  <p class="sub">Joke companies. Real chaos. Prices move every few seconds and the news is fake but the losses are forever.</p>
 
-  <div class="bar" id="accountBar"></div>
+  <div class="wrap">
+    <section id="view-market" class="view">
+      <p class="mood" id="mood"></p>
+      <div class="grid" id="cards">
+        <div class="skeleton"></div><div class="skeleton"></div>
+        <div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </section>
 
-  <div class="grid" id="cards"></div>
+    <section id="view-portfolio" class="view hidden">
+      <div class="panel">
+        <h2>Your money</h2>
+        <div class="stats-row">
+          <div class="stat"><b id="pCash">—</b><span>cash</span></div>
+          <div class="stat"><b id="pWorth">—</b><span>net worth</span></div>
+          <div class="stat"><b id="pInvested">—</b><span>in stocks</span></div>
+          <div class="stat"><b id="pPL">—</b><span>profit / loss</span></div>
+        </div>
+        <div class="alloc" id="alloc"></div>
+        <p class="sub" id="allocKey" style="color:var(--muted);font-size:12.5px;margin-top:8px;"></p>
+      </div>
+      <div class="panel">
+        <h2>Your shares</h2>
+        <div id="holdings"></div>
+      </div>
+      <div class="panel">
+        <h2>Alerts</h2>
+        <p style="color:var(--muted);font-size:14.5px;line-height:1.5;margin-bottom:12px;">
+          Get a notification when a stock you own makes the news or moves 12%+ in a day.
+          On iPhone this works once the app is added to your home screen.</p>
+        <button class="btn" id="alertBtn" onclick="enableAlerts()">Turn on alerts</button>
+      </div>
+      <div class="panel">
+        <h2>Achievements</h2>
+        <div class="badges" id="badges"></div>
+      </div>
+      <div class="panel">
+        <button class="btn" onclick="logout()">Log out</button>
+      </div>
+    </section>
 
-  <div class="cols">
-    <div class="panel">
-      <h2>Market news</h2>
-      <div id="news"><p style="color:#9aa7bc">Quiet so far. Suspiciously quiet.</p></div>
-    </div>
-    <div class="panel">
-      <h2>Richest on the internet</h2>
-      <div id="board"><p style="color:#9aa7bc">Nobody has traded yet.</p></div>
-    </div>
+    <section id="view-news" class="view hidden">
+      <div class="panel">
+        <h2>Market news</h2>
+        <div id="news"></div>
+      </div>
+      <div class="panel">
+        <h2>Latest trades</h2>
+        <div id="feed"></div>
+      </div>
+    </section>
+
+    <section id="view-board" class="view hidden">
+      <div class="panel">
+        <h2>Richest on the internet</h2>
+        <div id="board"></div>
+      </div>
+    </section>
   </div>
 
-  <footer>part of <a href="https://benleeservers.taild1044c.ts.net:10000" style="color:#5f6b82">benleeservers</a> — fake money, real bragging rights</footer>
+  <nav class="dock">
+    <button data-view="market" class="active" onclick="showView('market')">Market</button>
+    <button data-view="portfolio" onclick="showView('portfolio')">Portfolio</button>
+    <button data-view="news" onclick="showView('news')">News</button>
+    <button data-view="board" onclick="showView('board')">Richest</button>
+  </nav>
+</div>
+
+<!-- STOCK DETAIL SHEET -->
+<div id="sheetWrap" class="hidden" onclick="if(event.target===this)closeSheet()">
+  <div id="sheet">
+    <div class="head">
+      <span class="sym" id="dSym">—</span>
+      <span class="name" id="dName">—</span>
+      <button class="x" onclick="closeSheet()">✕</button>
+    </div>
+    <div class="big-price" id="dPrice">—</div>
+    <div id="dChg" style="font-weight:700;"></div>
+    <canvas id="bigChart"></canvas>
+    <div class="ranges">
+      <button data-range="15" onclick="setRange(15)">15m</button>
+      <button data-range="60" class="active" onclick="setRange(60)">1h</button>
+      <button data-range="0" onclick="setRange(0)">All</button>
+    </div>
+    <div class="stat-grid">
+      <div class="sg"><b id="dOpen">—</b><span>opened at</span></div>
+      <div class="sg"><b id="dHigh">—</b><span>recent high</span></div>
+      <div class="sg"><b id="dLow">—</b><span>recent low</span></div>
+      <div class="sg"><b id="dOwn">—</b><span>you own</span></div>
+      <div class="sg"><b id="dAvg">—</b><span>your avg cost</span></div>
+      <div class="sg"><b id="dPos">—</b><span>position value</span></div>
+    </div>
+    <div class="qty-row">
+      <div class="stepper">
+        <button onclick="stepQty(-1)">−</button>
+        <input id="dQty" type="number" min="1" value="5">
+        <button onclick="stepQty(1)">+</button>
+      </div>
+      <div class="chips">
+        <button onclick="setQty(1)">1</button>
+        <button onclick="setQty(5)">5</button>
+        <button onclick="setQty(10)">10</button>
+        <button onclick="qtyMax()">Max</button>
+      </div>
+    </div>
+    <div class="trade-row">
+      <button class="btn buy" onclick="doTrade('buy')">Buy</button>
+      <button class="btn sell" onclick="doTrade('sell')">Sell</button>
+    </div>
+    <div id="sheetErr"></div>
+    <div id="dNews" style="margin-top:8px;"></div>
+  </div>
 </div>
 
 <script>
+  const GOOGLE_CLIENT_ID = '697951334046-o1dreite9l4a2ejn6offm0vg46ake7kr.apps.googleusercontent.com';
   const SERVER_ORIGIN = 'https://benleeservers.taild1044c.ts.net:10000/stocks';
   const ON_SERVER = location.origin === new URL(SERVER_ORIGIN).origin
     || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
@@ -115,133 +365,354 @@
     ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + APP_BASE + '/ws'
     : SERVER_ORIGIN.replace('https:', 'wss:') + '/ws';
 
-  let me = null;
-  let lastPrices = {};
   const money = x => '$' + x.toLocaleString('en-CA', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const ALLOC_COLORS = ['#22c55e','#38bdf8','#f59e0b','#f472b6','#a78bfa','#f87171','#facc15','#34d399'];
+  let me = null, state = null, lastPrices = {};
+  let detailSym = null, detailRange = 60, hoverIdx = null;
+  const qtyMemory = {};
 
   async function api(path, opts) {
-    const r = await fetch(API + path, {credentials: 'include', ...opts});
-    return r;
+    return fetch(API + path, {credentials: 'include', ...opts});
   }
 
-  function spark(canvas, history, up) {
+  function toast(text, ms = 4200) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = text;
+    document.getElementById('toasts').appendChild(t);
+    setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .4s'; setTimeout(() => t.remove(), 420); }, ms);
+  }
+
+  /* ---------------- charts ---------------- */
+  function smoothPath(ctx, pts) {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const xc = (pts[i].x + pts[i + 1].x) / 2, yc = (pts[i].y + pts[i + 1].y) / 2;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+    }
+    ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+  }
+
+  function drawChart(canvas, history, opts = {}) {
     const dpr = window.devicePixelRatio || 1;
     const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w) return;
     canvas.width = w * dpr; canvas.height = h * dpr;
     const ctx = canvas.getContext('2d');
     ctx.scale(dpr, dpr);
-    if (history.length < 2) return;
-    const min = Math.min(...history), max = Math.max(...history);
-    const range = (max - min) || 1;
-    ctx.beginPath();
-    history.forEach((p, i) => {
-      const x = i / (history.length - 1) * (w - 4) + 2;
-      const y = h - 4 - (p - min) / range * (h - 8);
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    });
-    ctx.strokeStyle = up ? '#4ade80' : '#f87171';
-    ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+    const vals = history.map(p => p.p);
+    if (vals.length < 2) return;
+    let min = Math.min(...vals), max = Math.max(...vals);
+    const pad = (max - min) * 0.15 || 1; min -= pad; max += pad;
+    const X = i => 3 + i / (vals.length - 1) * (w - 6);
+    const Y = v => h - 5 - (v - min) / (max - min) * (h - 16);
+    const pts = vals.map((v, i) => ({x: X(i), y: Y(v)}));
+    const up = vals[vals.length - 1] >= vals[0];
+    const col = up ? '#4ade80' : '#f87171';
+    // area fill
+    ctx.beginPath(); smoothPath(ctx, pts);
+    ctx.lineTo(X(vals.length - 1), h); ctx.lineTo(X(0), h); ctx.closePath();
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, up ? 'rgba(74,222,128,.32)' : 'rgba(248,113,113,.32)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad; ctx.fill();
+    // line
+    ctx.beginPath(); smoothPath(ctx, pts);
+    ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke();
+    if (opts.big) {
+      ctx.fillStyle = '#9aa7bc'; ctx.font = '11px system-ui';
+      ctx.fillText(money(max - pad), 6, 12);
+      ctx.fillText(money(min + pad), 6, h - 6);
+      const li = vals.length - 1;
+      ctx.beginPath(); ctx.arc(X(li), Y(vals[li]), 3.5, 0, 7);
+      ctx.fillStyle = col; ctx.fill();
+      if (hoverIdx !== null && history[hoverIdx]) {
+        const hx = X(hoverIdx), hy = Y(vals[hoverIdx]);
+        ctx.beginPath(); ctx.moveTo(hx, 4); ctx.lineTo(hx, h - 4);
+        ctx.strokeStyle = 'rgba(232,236,243,.25)'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
+        const label = money(vals[hoverIdx]);
+        ctx.font = 'bold 12px system-ui';
+        const tw = ctx.measureText(label).width + 12;
+        const lx = Math.min(Math.max(hx - tw / 2, 2), w - tw - 2);
+        ctx.fillStyle = '#232c40';
+        ctx.beginPath(); ctx.roundRect(lx, 4, tw, 20, 6); ctx.fill();
+        ctx.fillStyle = '#e8ecf3'; ctx.fillText(label, lx + 6, 18);
+      }
+    }
+  }
+
+  /* ---------------- rendering ---------------- */
+  function tapeHTML(st) {
+    const items = st.stocks.map(s =>
+      `<span>${s.sym} ${money(s.price)} <span class="${s.chg >= 0 ? 'up' : 'down'}">${s.chg >= 0 ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}%</span></span>`).join('');
+    return items + items;
   }
 
   function renderState(st) {
-    const cards = document.getElementById('cards');
+    state = st;
+    document.getElementById('tape').innerHTML = tapeHTML(st);
+    const moodEl = document.getElementById('mood');
+    const moodTxt = st.mood > 0.35 ? '<b>Risk-on.</b> Everything is climbing and everyone is a genius.'
+      : st.mood < -0.35 ? '<b>Risk-off.</b> Red everywhere. Beautiful.'
+      : '<b>Choppy waters.</b> No clear direction — the market is making it up as it goes.';
+    moodEl.innerHTML = 'Market mood: ' + moodTxt;
     const held = {};
     if (me) for (const h of me.holdings) held[h.sym] = h;
-    cards.innerHTML = st.stocks.map(s => {
+    const cards = document.getElementById('cards');
+    cards.innerHTML = st.stocks.map((s, i) => {
       const up = s.chg >= 0;
       const h = held[s.sym];
-      return `<div class="card">
-        <div class="sym">${s.sym}</div>
+      return `<button class="card" style="animation-delay:${i * 45}ms" onclick="openSheet('${s.sym}')">
+        <div class="sym">${s.sym}${h ? `<span class="own-dot">● own ${h.n}</span>` : ''}</div>
         <div class="name">${s.name}</div>
         <div class="price" id="p-${s.sym}">${money(s.price)}</div>
         <div class="chg ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}% today</div>
         <canvas id="c-${s.sym}"></canvas>
-        ${me ? `<div class="trade">
-          <input type="number" min="1" value="5" id="q-${s.sym}">
-          <button class="buy" onclick="trade('${s.sym}','buy')">Buy</button>
-          <button class="sell" onclick="trade('${s.sym}','sell')">Sell</button>
-        </div>
-        <div class="own">${h ? `You own ${h.n} — worth ${money(h.value)} (avg ${money(h.avg)})` : 'You own none. Yet.'}</div>`
-        : `<div class="own">Log in to trade this one.</div>`}
-      </div>`;
+      </button>`;
     }).join('');
     for (const s of st.stocks) {
       const cv = document.getElementById('c-' + s.sym);
-      if (cv) spark(cv, s.history, s.chg >= 0);
+      if (cv) drawChart(cv, s.history.slice(-90));
       const el = document.getElementById('p-' + s.sym);
       if (el && lastPrices[s.sym] !== undefined && lastPrices[s.sym] !== s.price) {
-        el.classList.remove('flash-up', 'flash-down');
-        void el.offsetWidth;
+        el.classList.remove('flash-up', 'flash-down'); void el.offsetWidth;
         el.classList.add(s.price > lastPrices[s.sym] ? 'flash-up' : 'flash-down');
       }
       lastPrices[s.sym] = s.price;
     }
-    const news = document.getElementById('news');
-    news.innerHTML = st.news.length ? st.news.map(n => {
+    // news
+    const kindIcon = {news: '🗞️', dividend: '💰', split: '✂️'};
+    document.getElementById('news').innerHTML = st.news.length ? st.news.map(n => {
       const t = new Date(n.ts * 1000).toLocaleTimeString('en-CA', {hour: '2-digit', minute: '2-digit'});
-      return `<div class="news-item"><span class="t">${t}</span><span class="s">${n.sym}</span> — ${n.text}</div>`;
-    }).join('') : '<p style="color:#9aa7bc">Quiet so far. Suspiciously quiet.</p>';
-    const board = document.getElementById('board');
-    board.innerHTML = st.board.length ? st.board.map((r, i) =>
-      `<div class="board-row"><span>${i + 1}. ${r.name}</span><b>${money(r.worth)}</b></div>`).join('')
-      : '<p style="color:#9aa7bc">Nobody has traded yet.</p>';
+      return `<div class="news-item"><span class="t">${t}</span>${kindIcon[n.kind] || '🗞️'} <span class="s">${n.sym}</span> — ${n.text}</div>`;
+    }).join('') : '<p style="color:var(--muted)">Quiet so far. Suspiciously quiet.</p>';
+    document.getElementById('feed').innerHTML = st.feed.length ? st.feed.map(f => {
+      const t = new Date(f.ts * 1000).toLocaleTimeString('en-CA', {hour: '2-digit', minute: '2-digit'});
+      return `<div class="feed-item"><span class="t" style="color:var(--dim);font-size:12.5px;margin-right:7px;">${t}</span><b>${f.name}</b> ${f.side === 'buy' ? 'bought' : 'sold'} <b>${f.n} ${f.sym}</b> @ ${money(f.price)}</div>`;
+    }).join('') : '<p style="color:var(--muted)">No trades yet. Be the first.</p>';
+    // board
+    document.getElementById('board').innerHTML = st.board.length ? st.board.map((r, i) =>
+      `<div class="board-row ${r.you ? 'you' : ''}"><span>${i + 1}.</span>
+        <span class="who">${r.name}${r.you ? ' (you)' : ''}<span class="gain ${r.gain === null ? '' : (r.gain >= 0 ? 'up' : 'down')}">${r.gain === null ? '' : (r.gain >= 0 ? '+' : '') + money(r.gain).replace('$-', '-$') + ' today'}</span></span>
+        <b>${money(r.worth)}</b></div>`).join('')
+      : '<p style="color:var(--muted)">Nobody has traded yet.</p>';
+    if (detailSym) updateSheet(false);
   }
 
-  function renderAccount() {
-    const bar = document.getElementById('accountBar');
-    if (!me) {
-      bar.innerHTML = `<div class="auth">
-        <input id="aName" placeholder="username" autocomplete="username">
-        <input id="aPw" type="password" placeholder="password" autocomplete="current-password">
-        <button onclick="auth('login')">Log in</button>
-        <button onclick="auth('signup')">Sign up</button>
-        <span style="color:#9aa7bc;font-size:14px">New here? Sign up gets you $1,000 of fake money.</span>
-        <div class="err" id="aErr"></div>
+  function renderMe() {
+    if (!me) return;
+    document.getElementById('tCash').textContent = money(me.cash);
+    document.getElementById('tWorth').textContent = money(me.worth);
+    document.getElementById('tName').textContent = (me.user || '').split(' ')[0];
+    if (me.picture) document.getElementById('tPic').src = me.picture;
+    document.getElementById('pCash').textContent = money(me.cash);
+    document.getElementById('pWorth').textContent = money(me.worth);
+    const invested = me.holdings.reduce((a, h) => a + h.value, 0);
+    const cost = me.holdings.reduce((a, h) => a + h.avg * h.n, 0);
+    document.getElementById('pInvested').textContent = money(invested);
+    const pl = invested - cost;
+    const plEl = document.getElementById('pPL');
+    plEl.textContent = (pl >= 0 ? '+' : '−') + money(Math.abs(pl)).slice(0);
+    plEl.style.color = pl >= 0 ? 'var(--up)' : 'var(--down)';
+    // allocation
+    const total = invested + me.cash;
+    let segs = '', keys = [];
+    me.holdings.forEach((h, i) => {
+      const pct = total ? h.value / total * 100 : 0;
+      segs += `<div style="width:${pct}%;background:${ALLOC_COLORS[i % ALLOC_COLORS.length]}"></div>`;
+      keys.push(`<span style="color:${ALLOC_COLORS[i % ALLOC_COLORS.length]}">●</span> ${h.sym} ${pct.toFixed(0)}%`);
+    });
+    if (me.cash > 0 && total) keys.push(`<span style="color:var(--dim)">●</span> Cash ${(me.cash / total * 100).toFixed(0)}%`);
+    document.getElementById('alloc').innerHTML = segs;
+    document.getElementById('allocKey').innerHTML = keys.join(' &nbsp; ');
+    // holdings
+    document.getElementById('holdings').innerHTML = me.holdings.length ? me.holdings.map(h => {
+      const plv = (h.price - h.avg) * h.n;
+      return `<div class="hold-row" onclick="openSheet('${h.sym}')">
+        <div class="grow"><div class="sym">${h.sym}</div>
+        <div class="sub">${h.n} shares · avg ${money(h.avg)}</div></div>
+        <div class="val"><b>${money(h.value)}</b>
+        <div class="sub ${plv >= 0 ? 'up' : 'down'}">${plv >= 0 ? '+' : '−'}${money(Math.abs(plv))} (${h.chg >= 0 ? '+' : ''}${h.chg.toFixed(1)}% today)</div></div>
       </div>`;
-    } else {
-      bar.innerHTML = `
-        <div class="stat"><b>${money(me.cash)}</b><span>cash — ${me.user}</span></div>
-        <div class="stat"><b>${money(me.worth)}</b><span>net worth</span></div>
-        <div class="stat"><b>${me.holdings.reduce((a, h) => a + h.n, 0)}</b><span>shares owned</span></div>
-        <div class="spacer"></div>
-        <button onclick="logout()">Log out</button>`;
-    }
+    }).join('') : '<p style="color:var(--muted)">No shares yet. The market tab is right there.</p>';
+    // badges
+    document.getElementById('badges').innerHTML = me.badges.map(b =>
+      `<div class="badge ${b.earned ? '' : 'locked'}"><div class="bn">${b.earned ? '🏆 ' : '🔒 '}${b.name}</div><div class="bd">${b.desc}</div></div>`).join('');
   }
 
   async function refreshMe() {
     const r = await api('/api/me');
     const d = await r.json();
-    me = d.user ? d : null;
-    renderAccount();
+    if (!d.user) { me = null; return false; }
+    const wasNull = !me;
+    me = d;
+    renderMe();
+    if (d.paycheque && !wasNull) toast('💵 Daily paycheque: +$50.00');
+    if (d.paycheque && wasNull) setTimeout(() => toast('💵 Daily paycheque: +$50.00'), 600);
+    (d.newBadges || []).forEach((b, i) => setTimeout(() => toast('🏆 Achievement unlocked!'), 900 + i * 300));
+    return true;
   }
 
-  async function auth(action) {
-    const name = document.getElementById('aName').value.trim();
-    const password = document.getElementById('aPw').value;
-    const r = await api('/api/auth', {method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({action, name, password})});
+  /* ---------------- views ---------------- */
+  function showView(v) {
+    for (const s of document.querySelectorAll('.view')) s.classList.add('hidden');
+    const el = document.getElementById('view-' + v);
+    el.classList.remove('hidden');
+    el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    for (const b of document.querySelectorAll('nav.dock button'))
+      b.classList.toggle('active', b.dataset.view === v);
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  }
+
+  /* ---------------- detail sheet ---------------- */
+  function stockOf(sym) { return state ? state.stocks.find(s => s.sym === sym) : null; }
+  function myHolding(sym) { return me ? me.holdings.find(h => h.sym === sym) : null; }
+
+  function rangeHistory(s) {
+    if (!detailRange) return s.history;
+    const cutoff = Date.now() / 1000 - detailRange * 60;
+    const h = s.history.filter(p => p.t >= cutoff);
+    return h.length >= 2 ? h : s.history.slice(-2);
+  }
+
+  function openSheet(sym) {
+    detailSym = sym; hoverIdx = null;
+    document.getElementById('dQty').value = qtyMemory[sym] || 5;
+    document.getElementById('sheetErr').textContent = '';
+    document.getElementById('sheetWrap').classList.remove('hidden');
+    updateSheet(true);
+  }
+  function closeSheet() {
+    if (detailSym) qtyMemory[detailSym] = document.getElementById('dQty').value;
+    detailSym = null;
+    document.getElementById('sheetWrap').classList.add('hidden');
+  }
+  function setRange(m) {
+    detailRange = m;
+    for (const b of document.querySelectorAll('.ranges button'))
+      b.classList.toggle('active', +b.dataset.range === m);
+    updateSheet(true);
+  }
+  function stepQty(d) {
+    const el = document.getElementById('dQty');
+    el.value = Math.max(1, (parseInt(el.value, 10) || 0) + d);
+  }
+  function setQty(n) { document.getElementById('dQty').value = n; }
+  function qtyMax() {
+    const s = stockOf(detailSym);
+    if (s && me) document.getElementById('dQty').value = Math.max(1, Math.floor(me.cash / s.price));
+  }
+
+  function updateSheet(redraw) {
+    const s = stockOf(detailSym);
+    if (!s) return;
+    const h = myHolding(detailSym);
+    document.getElementById('dSym').textContent = s.sym;
+    document.getElementById('dName').textContent = s.name;
+    const pEl = document.getElementById('dPrice');
+    pEl.textContent = money(s.price);
+    const chgEl = document.getElementById('dChg');
+    chgEl.textContent = `${s.chg >= 0 ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}% today`;
+    chgEl.className = s.chg >= 0 ? 'up' : 'down';
+    document.getElementById('dOpen').textContent = money(s.open);
+    document.getElementById('dHigh').textContent = money(s.high);
+    document.getElementById('dLow').textContent = money(s.low);
+    document.getElementById('dOwn').textContent = h ? h.n + ' shares' : 'none';
+    document.getElementById('dAvg').textContent = h ? money(h.avg) : '—';
+    document.getElementById('dPos').textContent = h ? money(h.value) : '—';
+    document.getElementById('dNews').innerHTML = state.news.filter(n => n.sym === detailSym).slice(0, 3).map(n =>
+      `<div class="news-item"><span class="s">${n.sym}</span> — ${n.text}</div>`).join('');
+    if (redraw) drawChart(document.getElementById('bigChart'), rangeHistory(s), {big: true});
+  }
+
+  const chart = document.getElementById('bigChart');
+  function chartHover(ev) {
+    const s = stockOf(detailSym);
+    if (!s) return;
+    const hist = rangeHistory(s);
+    const rect = chart.getBoundingClientRect();
+    const x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
+    hoverIdx = Math.max(0, Math.min(hist.length - 1, Math.round(x / rect.width * (hist.length - 1))));
+    drawChart(chart, hist, {big: true});
+  }
+  chart.addEventListener('pointermove', chartHover);
+  chart.addEventListener('pointerdown', chartHover);
+  chart.addEventListener('pointerleave', () => { hoverIdx = null; if (detailSym) updateSheet(true); });
+
+  async function doTrade(side) {
+    const n = parseInt(document.getElementById('dQty').value, 10);
+    const err = document.getElementById('sheetErr');
+    if (!n || n <= 0) { err.textContent = 'Pick a quantity first.'; return; }
+    qtyMemory[detailSym] = n;
+    const r = await api('/api/trade', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({sym: detailSym, side, n})});
     const d = await r.json();
-    if (!r.ok) { document.getElementById('aErr').textContent = d.error || 'That did not work.'; return; }
+    if (!r.ok) { err.textContent = d.error || 'That trade did not go through.'; return; }
+    err.textContent = '';
+    toast(`${side === 'buy' ? 'Bought' : 'Sold'} ${n} ${detailSym} @ ${money(d.price)}`);
+    (d.newBadges || []).forEach((b, i) => setTimeout(() => toast('🏆 Achievement unlocked!'), 500 + i * 300));
     await refreshMe();
-    const r2 = await api('/api/state'); renderState(await r2.json());
+    if (state) renderState(state);
+  }
+
+  /* ---------------- auth ---------------- */
+  async function onGoogle(credResp) {
+    const r = await api('/api/auth/google', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({credential: credResp.credential})});
+    if (!r.ok) {
+      document.getElementById('gErr').textContent = 'That sign-in did not check out — try again.';
+      return;
+    }
+    enterApp();
+  }
+
+  function initGoogle() {
+    if (!window.google || !google.accounts) { setTimeout(initGoogle, 300); return; }
+    google.accounts.id.initialize({client_id: GOOGLE_CLIENT_ID, callback: onGoogle});
+    google.accounts.id.renderButton(document.getElementById('gBtn'),
+      {theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with'});
   }
 
   async function logout() {
     await api('/api/logout', {method: 'POST'});
-    me = null; renderAccount();
-    const r = await api('/api/state'); renderState(await r.json());
+    location.reload();
   }
 
-  async function trade(sym, side) {
-    const n = parseInt(document.getElementById('q-' + sym).value, 10);
-    if (!n || n <= 0) return;
-    const r = await api('/api/trade', {method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({sym, side, n})});
-    const d = await r.json();
-    if (!r.ok) { alert(d.error || 'Trade failed.'); return; }
-    await refreshMe();
+  /* ---------------- push alerts ---------------- */
+  function urlB64ToBytes(b64) {
+    const pad = '='.repeat((4 - b64.length % 4) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
   }
 
+  async function enableAlerts() {
+    const btn = document.getElementById('alertBtn');
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+        toast('Push is not available in this browser.');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { toast('Notifications are off — no hard feelings.'); return; }
+      const reg = await navigator.serviceWorker.register(APP_BASE + '/sw.js', {scope: APP_BASE + '/'});
+      await navigator.serviceWorker.ready;
+      const kr = await api('/api/push/key');
+      const {key} = await kr.json();
+      if (!key) { toast('Push is not set up on the server yet.'); return; }
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true, applicationServerKey: urlB64ToBytes(key)});
+      await api('/api/push/subscribe', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({subscription: sub})});
+      btn.textContent = 'Alerts are on ✓';
+      toast('🔔 Alerts on — you will hear about your stocks.');
+    } catch (e) {
+      toast('Could not turn on alerts here.');
+    }
+  }
+
+  /* ---------------- live ---------------- */
   function connect() {
     const ws = new WebSocket(WS_URL);
     ws.onmessage = ev => {
@@ -252,12 +723,25 @@
     ws.onerror = () => ws.close();
   }
 
-  (async () => {
-    await refreshMe();
+  async function enterApp() {
+    const ok = await refreshMe();
+    if (!ok) return;
+    document.getElementById('gate').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
     const r = await api('/api/state');
-    renderState(await r.json());
+    if (r.ok) renderState(await r.json());
     connect();
-    setInterval(async () => { if (me) await refreshMe(); }, 15000);
+    setInterval(refreshMe, 20000);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register(APP_BASE + '/sw.js', {scope: APP_BASE + '/'}).catch(() => {});
+    }
+  }
+
+  (async () => {
+    initGoogle();
+    const r = await api('/api/me');
+    const d = await r.json();
+    if (d.user) enterApp();
   })();
 </script>
 </body>

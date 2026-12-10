@@ -460,15 +460,28 @@
   }
 
   /* ---------------- rendering ---------------- */
-  function tapeHTML(st) {
-    const items = st.stocks.map(s =>
-      `<span>${s.sym} ${money(s.price)} <span class="${s.chg >= 0 ? 'up' : 'down'}">${s.chg >= 0 ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}%</span></span>`).join('');
-    return items + items;
+  let gridBuilt = false, tapeBuilt = false, lastSigs = {};
+  function sigChanged(key, val) {
+    const s = JSON.stringify(val);
+    if (lastSigs[key] === s) return false;
+    lastSigs[key] = s;
+    return true;
   }
 
   function renderState(st) {
     state = st;
-    document.getElementById('tape').innerHTML = tapeHTML(st);
+    // tape: built once, updated in place so the marquee never jumps
+    if (!tapeBuilt) {
+      document.getElementById('tape').innerHTML =
+        st.stocks.map(s => `<span id="tape-a-${s.sym}"></span>`).join('') +
+        st.stocks.map(s => `<span id="tape-b-${s.sym}"></span>`).join('');
+      tapeBuilt = true;
+    }
+    for (const s of st.stocks) {
+      const html = `${s.sym} ${money(s.price)} <span class="${s.chg >= 0 ? 'up' : 'down'}">${s.chg >= 0 ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}%</span>`;
+      document.getElementById('tape-a-' + s.sym).innerHTML = html;
+      document.getElementById('tape-b-' + s.sym).innerHTML = html;
+    }
     const moodEl = document.getElementById('mood');
     const badge = document.getElementById('liveBadge');
     if (st.open === false) {
@@ -485,44 +498,56 @@
     }
     const held = {};
     if (me) for (const h of me.holdings) held[h.sym] = h;
-    const cards = document.getElementById('cards');
-    cards.innerHTML = st.stocks.map((s, i) => {
-      const up = s.chg >= 0;
-      const h = held[s.sym];
-      return `<button class="card" style="animation-delay:${i * 45}ms" onclick="openSheet('${s.sym}')">
-        <div class="sym">${s.sym}${h ? `<span class="own-dot">● own ${h.n}</span>` : ''}</div>
-        <div class="name">${s.name}</div>
-        <div class="price" id="p-${s.sym}">${money(s.price)}</div>
-        <div class="chg ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}% · last 15m</div>
-        <canvas id="c-${s.sym}"></canvas>
-      </button>`;
-    }).join('');
+    // grid: built once; ticks update price/%/sparkline in place so
+    // the cards don't re-animate or flicker every 5 seconds
+    if (!gridBuilt) {
+      document.getElementById('cards').innerHTML = st.stocks.map((s, i) =>
+        `<button class="card" style="animation-delay:${i * 45}ms" onclick="openSheet('${s.sym}')">
+          <div class="sym">${s.sym}<span class="own-dot" id="own-${s.sym}" style="display:none"></span></div>
+          <div class="name">${s.name}</div>
+          <div class="price" id="p-${s.sym}">${money(s.price)}</div>
+          <div class="chg" id="chg-${s.sym}"></div>
+          <canvas id="c-${s.sym}"></canvas>
+        </button>`).join('');
+      gridBuilt = true;
+    }
     for (const s of st.stocks) {
-      const cv = document.getElementById('c-' + s.sym);
-      if (cv) drawChart(cv, s.history.slice(-90), {up: s.chg >= 0});
+      const own = document.getElementById('own-' + s.sym);
+      const h = held[s.sym];
+      own.style.display = h ? '' : 'none';
+      if (h) own.textContent = `● own ${h.n}`;
       const el = document.getElementById('p-' + s.sym);
-      if (el && lastPrices[s.sym] !== undefined && lastPrices[s.sym] !== s.price) {
+      el.textContent = money(s.price);
+      if (lastPrices[s.sym] !== undefined && lastPrices[s.sym] !== s.price) {
         el.classList.remove('flash-up', 'flash-down'); void el.offsetWidth;
         el.classList.add(s.price > lastPrices[s.sym] ? 'flash-up' : 'flash-down');
       }
       lastPrices[s.sym] = s.price;
+      const up = s.chg >= 0;
+      const chgEl = document.getElementById('chg-' + s.sym);
+      chgEl.className = 'chg ' + (up ? 'up' : 'down');
+      chgEl.textContent = `${up ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}% · last 15m`;
+      const cv = document.getElementById('c-' + s.sym);
+      if (cv) drawChart(cv, s.history.slice(-90), {up});
     }
-    // news
+    // news + feed + board: only rebuilt when they actually change
     const kindIcon = {news: '🗞️', dividend: '💰', split: '✂️'};
-    document.getElementById('news').innerHTML = st.news.length ? st.news.map(n => {
-      const t = new Date(n.ts * 1000).toLocaleTimeString('en-CA', {hour: '2-digit', minute: '2-digit'});
-      return `<div class="news-item"><span class="t">${t}</span>${kindIcon[n.kind] || '🗞️'} <span class="s">${n.sym}</span> — ${n.text}</div>`;
-    }).join('') : '<p style="color:var(--muted)">Quiet so far. Suspiciously quiet.</p>';
-    document.getElementById('feed').innerHTML = st.feed.length ? st.feed.map(f => {
-      const t = new Date(f.ts * 1000).toLocaleTimeString('en-CA', {hour: '2-digit', minute: '2-digit'});
-      return `<div class="feed-item"><span class="t" style="color:var(--dim);font-size:12.5px;margin-right:7px;">${t}</span><b>${f.name}</b> ${f.side === 'buy' ? 'bought' : 'sold'} <b>${f.n} ${f.sym}</b> @ ${money(f.price)}</div>`;
-    }).join('') : '<p style="color:var(--muted)">No trades yet. Be the first.</p>';
-    // board
-    document.getElementById('board').innerHTML = st.board.length ? st.board.map((r, i) =>
-      `<div class="board-row ${r.you ? 'you' : ''}"><span>${i + 1}.</span>
-        <span class="who">${r.name}${r.you ? ' (you)' : ''}<span class="gain ${r.gain === null ? '' : (r.gain >= 0 ? 'up' : 'down')}">${r.gain === null ? '' : (r.gain >= 0 ? '+' : '') + money(r.gain).replace('$-', '-$') + ' today'}</span></span>
-        <b>${money(r.worth)}</b></div>`).join('')
-      : '<p style="color:var(--muted)">Nobody has traded yet.</p>';
+    if (sigChanged('news', st.news))
+      document.getElementById('news').innerHTML = st.news.length ? st.news.map(n => {
+        const t = new Date(n.ts * 1000).toLocaleTimeString('en-CA', {hour: '2-digit', minute: '2-digit'});
+        return `<div class="news-item"><span class="t">${t}</span>${kindIcon[n.kind] || '🗞️'} <span class="s">${n.sym}</span> — ${n.text}</div>`;
+      }).join('') : '<p style="color:var(--muted)">Quiet so far. Suspiciously quiet.</p>';
+    if (sigChanged('feed', st.feed))
+      document.getElementById('feed').innerHTML = st.feed.length ? st.feed.map(f => {
+        const t = new Date(f.ts * 1000).toLocaleTimeString('en-CA', {hour: '2-digit', minute: '2-digit'});
+        return `<div class="feed-item"><span class="t" style="color:var(--dim);font-size:12.5px;margin-right:7px;">${t}</span><b>${f.name}</b> ${f.side === 'buy' ? 'bought' : 'sold'} <b>${f.n} ${f.sym}</b> @ ${money(f.price)}</div>`;
+      }).join('') : '<p style="color:var(--muted)">No trades yet. Be the first.</p>';
+    if (sigChanged('board', st.board))
+      document.getElementById('board').innerHTML = st.board.length ? st.board.map((r, i) =>
+        `<div class="board-row ${r.you ? 'you' : ''}"><span>${i + 1}.</span>
+          <span class="who">${r.name}${r.you ? ' (you)' : ''}<span class="gain ${r.gain === null ? '' : (r.gain >= 0 ? 'up' : 'down')}">${r.gain === null ? '' : (r.gain >= 0 ? '+' : '') + money(r.gain).replace('$-', '-$') + ' today'}</span></span>
+          <b>${money(r.worth)}</b></div>`).join('')
+        : '<p style="color:var(--muted)">Nobody has traded yet.</p>';
     if (detailSym) updateSheet(true);
   }
 

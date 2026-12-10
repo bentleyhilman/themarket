@@ -182,6 +182,10 @@
   .stat-grid .sg { background: var(--panel2); border-radius: 12px; padding: 10px 12px; }
   .stat-grid .sg b { display: block; font-size: 15.5px; }
   .stat-grid .sg span { color: var(--muted); font-size: 11.5px; }
+  .earn { margin-top: 12px; background: var(--panel2); border-radius: 12px;
+    padding: 13px 14px; display: flex; justify-content: space-between; align-items: baseline; }
+  .earn .earn-label { color: var(--muted); font-size: 13px; font-weight: 600; }
+  .earn #dEarnVal { font-size: 19px; font-weight: 800; }
   .qty-row { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
   .qty-row .stepper { display: flex; align-items: center; gap: 2px; background: var(--panel2);
     border-radius: 11px; padding: 3px; }
@@ -331,6 +335,10 @@
       <div class="sg"><b id="dOwn">—</b><span>you own</span></div>
       <div class="sg"><b id="dAvg">—</b><span>your avg cost</span></div>
       <div class="sg"><b id="dPos">—</b><span>position value</span></div>
+    </div>
+    <div id="dEarn" class="earn" style="display:none;">
+      <span class="earn-label">Your earnings</span>
+      <span id="dEarnVal">—</span>
     </div>
     <div class="qty-row">
       <div class="stepper">
@@ -501,7 +509,7 @@
         <span class="who">${r.name}${r.you ? ' (you)' : ''}<span class="gain ${r.gain === null ? '' : (r.gain >= 0 ? 'up' : 'down')}">${r.gain === null ? '' : (r.gain >= 0 ? '+' : '') + money(r.gain).replace('$-', '-$') + ' today'}</span></span>
         <b>${money(r.worth)}</b></div>`).join('')
       : '<p style="color:var(--muted)">Nobody has traded yet.</p>';
-    if (detailSym) updateSheet(false);
+    if (detailSym) updateSheet(true);
   }
 
   function renderMe() {
@@ -625,6 +633,17 @@
     document.getElementById('dOwn').textContent = h ? h.n + ' shares' : 'none';
     document.getElementById('dAvg').textContent = h ? money(h.avg) : '—';
     document.getElementById('dPos').textContent = h ? money(h.value) : '—';
+    const earnBox = document.getElementById('dEarn');
+    if (h) {
+      const earn = (s.price - h.avg) * h.n;
+      const pct = h.avg ? (s.price - h.avg) / h.avg * 100 : 0;
+      const ev = document.getElementById('dEarnVal');
+      ev.textContent = `${earn >= 0 ? '+' : '−'}${money(Math.abs(earn))} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)`;
+      ev.style.color = earn >= 0 ? 'var(--up)' : 'var(--down)';
+      earnBox.style.display = 'flex';
+    } else {
+      earnBox.style.display = 'none';
+    }
     document.getElementById('dNews').innerHTML = state.news.filter(n => n.sym === detailSym).slice(0, 3).map(n =>
       `<div class="news-item"><span class="s">${n.sym}</span> — ${n.text}</div>`).join('');
     if (redraw) drawChart(document.getElementById('bigChart'), rangeHistory(s), {big: true});

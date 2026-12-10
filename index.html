@@ -852,6 +852,19 @@
         pill.textContent = live ? '● LIVE' : '● CLOSED';
         pill.classList.toggle('closed', !live);
       }
+      // A ~50% one-tick drop is a split: past prices were halved
+      // server-side, so refetch chart data instead of drawing a cliff.
+      if (lastPrices[s.sym] && s.price < lastPrices[s.sym] * 0.6) {
+        fetchSparks();
+        if (detailSym === s.sym) {
+          sheetHistory = null;
+          api('/api/history?sym=' + encodeURIComponent(s.sym))
+            .then(r => r.json())
+            .then(d => { if (detailSym === s.sym && d.history) {
+              sheetHistory = d.history; updateSheet(true); } })
+            .catch(() => {});
+        }
+      }
       const el = document.getElementById('p-' + s.sym);
       el.textContent = money(s.price);
       if (lastPrices[s.sym] !== undefined && lastPrices[s.sym] !== s.price) {

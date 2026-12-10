@@ -294,6 +294,55 @@
   .trade-row button { flex: 1; padding: 14px; font-size: 16px; border-radius: 13px; }
   #sheetErr { color: var(--down); min-height: 19px; font-size: 14px; margin-top: 10px; }
 
+  /* ---------- mobile cleanup ---------- */
+  .top-in { padding-top: calc(12px + env(safe-area-inset-top)); }
+  @media (max-width: 640px) {
+    .wrap { padding: 14px 12px 10px; }
+    .top-in { padding-left: 12px; padding-right: 12px; gap: 8px;
+      padding-top: calc(10px + env(safe-area-inset-top)); }
+    .top-in img { width: 30px; height: 30px; }
+    .top-in .brand { font-size: 17px; }
+    .live { font-size: 11px; }
+    .top-stats { gap: 10px; }
+    .top-stats .stat b { font-size: 14.5px; }
+    .user-chip .uname { display: none; }
+    .user-chip img { width: 28px; height: 28px; }
+    .mood { font-size: 13.5px; margin-bottom: 10px; }
+    .section-head { margin: 18px 2px 10px; flex-wrap: wrap; gap: 4px 8px; }
+    .section-head h2 { font-size: 16px; }
+    .section-head .sub { font-size: 12px; }
+    .period-pick select { flex: 1; min-width: 0; }
+    .card .sym { padding-right: 24px; }
+    .card .sym .own-dot { font-size: 11px; }
+    .panel { padding: 15px 14px; border-radius: 16px; }
+    .stats-row { display: grid; grid-template-columns: 1fr 1fr;
+      gap: 12px 16px; }
+    .stats-row .stat b { font-size: 19px; }
+    .hold-row .sub { font-size: 12.5px; }
+    .board-row { font-size: 14px; }
+    .badges { grid-template-columns: 1fr 1fr; }
+    #sheet { padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+      max-height: 94dvh; }
+    #sheet .head .sym { font-size: 21px; }
+    #sheet .head .name { font-size: 13.5px; }
+    #sheet .big-price { font-size: 30px; }
+    #bigChart { height: 158px; }
+    .stat-grid { gap: 8px; }
+    .stat-grid .sg { padding: 9px 10px; }
+    .stat-grid .sg b { font-size: 13.5px; }
+    .earn { flex-wrap: wrap; gap: 4px 10px; }
+    .qty-box, .fut-box { padding: 12px; }
+    .fut-row { flex-wrap: wrap; }
+    .fut-row select { flex: 1; min-width: 0; }
+    .fut-row .btn { flex-basis: 100%; padding: 12px; }
+    .trade-row button { padding: 13px 6px; font-size: 15px; }
+    nav.dock { width: calc(100% - 20px); max-width: 430px; }
+    nav.dock button { flex: 1; padding: 10px 0; font-size: 13.5px; }
+    #gate h1 { font-size: 33px; }
+    .pref-row { font-size: 14px; }
+    #toasts { width: 94vw; }
+  }
+
   /* ---------- toasts ---------- */
   #toasts { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%;
     transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column;
@@ -331,7 +380,7 @@
       <div class="top-stats">
         <div class="stat"><b id="tCash">—</b><span>cash</span></div>
         <div class="stat worth"><b id="tWorth">—</b><span>net worth</span></div>
-        <div class="user-chip"><img id="tPic" alt=""><span id="tName"></span></div>
+        <div class="user-chip"><img id="tPic" alt=""><span class="uname" id="tName"></span></div>
       </div>
     </div>
     <div class="tape"><div class="tape-track" id="tape"></div></div>

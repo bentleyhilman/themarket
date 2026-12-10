@@ -184,8 +184,9 @@
     background: var(--panel2); border-radius: 14px; touch-action: pan-y; }
   .period-pick { display: flex; align-items: center; gap: 8px; margin: 2px 2px 4px; }
   .period-pick .lbl { color: var(--muted); font-size: 13px; font-weight: 700; }
-  .period-pick .ranges { margin-top: 0; flex: none; }
-  .period-pick .ranges button { flex: none; padding: 6px 14px; }
+  .period-pick select { font: inherit; font-weight: 700; font-size: 13.5px;
+    color: var(--text); background: #232c40; border: 1px solid var(--line);
+    border-radius: 9px; padding: 7px 10px; cursor: pointer; }
   .ranges { display: flex; gap: 6px; margin-top: 10px; }
   .ranges button { flex: 1; font: inherit; font-weight: 700; font-size: 13px; padding: 7px 0;
     border-radius: 9px; border: 1px solid var(--line); background: transparent;
@@ -280,12 +281,15 @@
     <section id="view-market" class="view">
       <p class="mood" id="mood"></p>
       <div class="period-pick">
-        <span class="lbl">Card change:</span>
-        <div class="ranges" id="periodPick">
-          <button data-period="15m" onclick="setCardPeriod('15m')">15m</button>
-          <button data-period="day" onclick="setCardPeriod('day')">Day</button>
-          <button data-period="week" onclick="setCardPeriod('week')">Week</button>
-        </div>
+        <span class="lbl">Cards show:</span>
+        <select id="periodSelect" onchange="setCardPeriod(this.value)">
+          <option value="15m">Last 15 minutes</option>
+          <option value="1h">Last hour</option>
+          <option value="6h">Last 6 hours</option>
+          <option value="day">Today</option>
+          <option value="week">This week</option>
+          <option value="month">This month</option>
+        </select>
       </div>
       <div class="section-head"><h2>The joke economy</h2><span class="sub">fake prices, real bragging rights</span></div>
       <div class="grid" id="cards">
@@ -523,28 +527,45 @@
     return true;
   }
 
-  // Personal card-% period: 15m / day / week, remembered per device.
+  // Personal card period: drives card %, tape, sheet % and the
+  // card graphs. Remembered per device.
+  const PERIODS = {
+    '15m':   {mins: 15,    label: 'last 15m',   field: 'chg'},
+    '1h':    {mins: 60,    label: 'last hour',  field: 'chg1h'},
+    '6h':    {mins: 360,   label: 'last 6h',    field: 'chg6h'},
+    'day':   {mins: 1440,  label: 'today',      field: 'chgDay'},
+    'week':  {mins: 10080, label: 'this week',  field: 'chgWeek'},
+    'month': {mins: 43200, label: 'this month', field: 'chgMonth'},
+  };
   let cardPeriod = localStorage.getItem('market_card_period') || '15m';
-  const PERIOD_LABEL = {'15m': 'last 15m', 'day': 'today', 'week': 'this week'};
-  function chgOf(s) {
-    if (cardPeriod === 'day') return s.chgDay ?? s.chg;
-    if (cardPeriod === 'week') return s.chgWeek ?? s.chg;
-    return s.chg;
+  if (!PERIODS[cardPeriod]) cardPeriod = '15m';
+  function chgOf(s) { return s[PERIODS[cardPeriod].field] ?? s.chg; }
+  let sparkData = {}, sparkFetchedAt = 0, sparkMins = null;
+  function fetchSparks() {
+    const mins = PERIODS[cardPeriod].mins;
+    sparkMins = mins; sparkFetchedAt = Date.now();
+    api('/api/sparklines?mins=' + mins)
+      .then(r => r.json())
+      .then(d => {
+        if (d.sparks && sparkMins === mins) {
+          sparkData = d.sparks; lastDrawn = {};
+          if (state) renderState(state);
+        }
+      }).catch(() => {});
   }
   function setCardPeriod(p) {
     cardPeriod = p;
     localStorage.setItem('market_card_period', p);
-    for (const b of document.querySelectorAll('#periodPick button'))
-      b.classList.toggle('active', b.dataset.period === p);
     lastTape = {}; lastDrawn = {};
+    fetchSparks();
     if (state) renderState(state);
     if (detailSym) updateSheet(true);
   }
-  for (const b of document.querySelectorAll('#periodPick button'))
-    b.classList.toggle('active', b.dataset.period === cardPeriod);
+  document.getElementById('periodSelect').value = cardPeriod;
 
   function renderState(st) {
     state = st;
+    if (Date.now() - sparkFetchedAt > 60000) fetchSparks();
     const all = [...(st.real || []), ...st.stocks];
     // tape: built once, updated in place so the marquee never jumps
     if (!tapeBuilt) {
@@ -612,13 +633,17 @@
       const up = c >= 0;
       const chgEl = document.getElementById('chg-' + s.sym);
       chgEl.className = 'chg ' + (up ? 'up' : 'down');
-      chgEl.textContent = `${up ? '▲' : '▼'} ${Math.abs(c).toFixed(1)}% · ${PERIOD_LABEL[cardPeriod]}`;
+      chgEl.textContent = `${up ? '▲' : '▼'} ${Math.abs(c).toFixed(1)}% · ${PERIODS[cardPeriod].label}`;
       const cv = document.getElementById('c-' + s.sym);
-      // Skip the redraw when the price hasn't moved (real stocks
-      // only change every ~30s) — keeps taps feeling instant.
-      if (cv && lastDrawn[s.sym] !== s.price) {
-        lastDrawn[s.sym] = s.price;
-        drawChart(cv, s.history.slice(-90), {up});
+      // Skip the redraw when nothing changed — keeps taps instant.
+      const drawKey = s.price + '|' + cardPeriod + '|' + sparkFetchedAt;
+      if (cv && lastDrawn[s.sym] !== drawKey) {
+        lastDrawn[s.sym] = drawKey;
+        const spark = sparkData[s.sym];
+        const series = spark && spark.length
+          ? [...spark, {t: Date.now() / 1000, p: s.price}]
+          : s.history.slice(-90);
+        drawChart(cv, series, {up});
       }
     }
     // news + feed + board: only rebuilt when they actually change
@@ -874,7 +899,7 @@
     sheetLastSym = s.sym; sheetLastPrice = s.price;
     const chgEl = document.getElementById('dChg');
     const c = chgOf(s);
-    chgEl.textContent = `${c >= 0 ? '▲' : '▼'} ${Math.abs(c).toFixed(1)}% · ${PERIOD_LABEL[cardPeriod]}`;
+    chgEl.textContent = `${c >= 0 ? '▲' : '▼'} ${Math.abs(c).toFixed(1)}% · ${PERIODS[cardPeriod].label}`;
     chgEl.style.color = c >= 0 ? 'var(--up)' : 'var(--down)';
     chgEl.className = s.chg >= 0 ? 'up' : 'down';
     document.getElementById('dOpen').textContent = money(s.open);

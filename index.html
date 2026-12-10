@@ -563,8 +563,8 @@
     const wasNull = !me;
     me = d;
     renderMe();
-    if (d.paycheque && !wasNull) toast('💵 Daily paycheque: +$50.00');
-    if (d.paycheque && wasNull) setTimeout(() => toast('💵 Daily paycheque: +$50.00'), 600);
+    if (d.paycheque && !wasNull) toast(`💵 Daily paycheque: +${money(d.paycheque)}`);
+    if (d.paycheque && wasNull) setTimeout(() => toast(`💵 Daily paycheque: +${money(d.paycheque)}`), 600);
     (d.newBadges || []).forEach((b, i) => setTimeout(() => toast('🏆 Achievement unlocked!'), 900 + i * 300));
     return true;
   }

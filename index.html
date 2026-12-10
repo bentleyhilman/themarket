@@ -419,10 +419,10 @@
     const X = i => 3 + i / (vals.length - 1) * (w - 6);
     const Y = v => h - 5 - (v - min) / (max - min) * (h - 16);
     const pts = vals.map((v, i) => ({x: X(i), y: Y(v)}));
-    // Colour follows the RECENT direction (last ~minute) so it flips
-    // the moment the stock turns, not when the whole window agrees.
-    const refIdx = Math.max(0, vals.length - 13);
-    const up = vals[vals.length - 1] >= vals[refIdx];
+    // Colour matches the displayed % (last 15 minutes), so the line
+    // is green exactly when the number is green.
+    const up = opts.up !== undefined ? opts.up
+      : vals[vals.length - 1] >= vals[0];
     const col = up ? '#4ade80' : '#f87171';
     // area fill
     ctx.beginPath(); smoothPath(ctx, pts);
@@ -488,7 +488,7 @@
     }).join('');
     for (const s of st.stocks) {
       const cv = document.getElementById('c-' + s.sym);
-      if (cv) drawChart(cv, s.history.slice(-90));
+      if (cv) drawChart(cv, s.history.slice(-90), {up: s.chg >= 0});
       const el = document.getElementById('p-' + s.sym);
       if (el && lastPrices[s.sym] !== undefined && lastPrices[s.sym] !== s.price) {
         el.classList.remove('flash-up', 'flash-down'); void el.offsetWidth;
@@ -649,7 +649,7 @@
     }
     document.getElementById('dNews').innerHTML = state.news.filter(n => n.sym === detailSym).slice(0, 3).map(n =>
       `<div class="news-item"><span class="s">${n.sym}</span> — ${n.text}</div>`).join('');
-    if (redraw) drawChart(document.getElementById('bigChart'), rangeHistory(s), {big: true});
+    if (redraw) drawChart(document.getElementById('bigChart'), rangeHistory(s), {big: true, up: s.chg >= 0});
   }
 
   const chart = document.getElementById('bigChart');
@@ -660,7 +660,7 @@
     const rect = chart.getBoundingClientRect();
     const x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
     hoverIdx = Math.max(0, Math.min(hist.length - 1, Math.round(x / rect.width * (hist.length - 1))));
-    drawChart(chart, hist, {big: true});
+    drawChart(chart, hist, {big: true, up: s.chg >= 0});
   }
   chart.addEventListener('pointermove', chartHover);
   chart.addEventListener('pointerdown', chartHover);

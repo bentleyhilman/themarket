@@ -89,6 +89,8 @@
 
   .grid { display: grid; gap: 14px;
     grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); }
+  .grid > * { min-width: 0; }   /* canvas intrinsic size must not
+                                   stretch the column off-screen */
   @media (max-width: 640px) {
     /* two compact cards per row on phones, not one giant slab */
     .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
@@ -116,7 +118,8 @@
   .card .price { font-size: 27px; font-weight: 800; margin-top: 7px; }
   .card .chg { font-size: 14px; font-weight: 700; margin-top: 1px; }
   .up { color: var(--up); } .down { color: var(--down); }
-  .card canvas { width: 100%; height: 42px; margin-top: 9px; display: block; }
+  .card canvas { width: 100%; max-width: 100%; min-width: 0; height: 42px;
+    margin-top: 9px; display: block; }
   .flash-up { animation: fup .8s; } .flash-down { animation: fdown .8s; }
   @keyframes fup { 0% { color: var(--up); } 100% { } }
   @keyframes fdown { 0% { color: var(--down); } 100% { } }

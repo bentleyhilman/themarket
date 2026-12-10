@@ -419,7 +419,10 @@
     const X = i => 3 + i / (vals.length - 1) * (w - 6);
     const Y = v => h - 5 - (v - min) / (max - min) * (h - 16);
     const pts = vals.map((v, i) => ({x: X(i), y: Y(v)}));
-    const up = vals[vals.length - 1] >= vals[0];
+    // Colour follows the RECENT direction (last ~minute) so it flips
+    // the moment the stock turns, not when the whole window agrees.
+    const refIdx = Math.max(0, vals.length - 13);
+    const up = vals[vals.length - 1] >= vals[refIdx];
     const col = up ? '#4ade80' : '#f87171';
     // area fill
     ctx.beginPath(); smoothPath(ctx, pts);
@@ -479,7 +482,7 @@
         <div class="sym">${s.sym}${h ? `<span class="own-dot">● own ${h.n}</span>` : ''}</div>
         <div class="name">${s.name}</div>
         <div class="price" id="p-${s.sym}">${money(s.price)}</div>
-        <div class="chg ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}% today</div>
+        <div class="chg ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}% · last 15m</div>
         <canvas id="c-${s.sym}"></canvas>
       </button>`;
     }).join('');
@@ -545,7 +548,7 @@
         <div class="grow"><div class="sym">${h.sym}</div>
         <div class="sub">${h.n} shares · avg ${money(h.avg)}</div></div>
         <div class="val"><b>${money(h.value)}</b>
-        <div class="sub ${plv >= 0 ? 'up' : 'down'}">${plv >= 0 ? '+' : '−'}${money(Math.abs(plv))} (${h.chg >= 0 ? '+' : ''}${h.chg.toFixed(1)}% today)</div></div>
+        <div class="sub ${plv >= 0 ? 'up' : 'down'}">${plv >= 0 ? '+' : '−'}${money(Math.abs(plv))} (${h.chg >= 0 ? '+' : ''}${h.chg.toFixed(1)}% · 15m)</div></div>
       </div>`;
     }).join('') : '<p style="color:var(--muted)">No shares yet. The market tab is right there.</p>';
     // badges
@@ -625,7 +628,7 @@
     const pEl = document.getElementById('dPrice');
     pEl.textContent = money(s.price);
     const chgEl = document.getElementById('dChg');
-    chgEl.textContent = `${s.chg >= 0 ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}% today`;
+    chgEl.textContent = `${s.chg >= 0 ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}% · last 15 min`;
     chgEl.className = s.chg >= 0 ? 'up' : 'down';
     document.getElementById('dOpen').textContent = money(s.open);
     document.getElementById('dHigh').textContent = money(s.high);

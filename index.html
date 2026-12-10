@@ -49,7 +49,7 @@
   /* ---------- app chrome ---------- */
   header.top {
     position: sticky; top: 0; z-index: 20;
-    background: rgba(11,14,20,.82); backdrop-filter: blur(14px);
+    background: rgba(11,14,20,.95);
     border-bottom: 1px solid var(--line);
   }
   .top-in { max-width: 1060px; margin: 0 auto; padding: 12px 18px;
@@ -73,12 +73,13 @@
 
   .tape { overflow: hidden; border-bottom: 1px solid var(--line);
     background: var(--panel); white-space: nowrap; }
-  .tape-track { display: inline-block; padding: 7px 0; animation: tape 40s linear infinite; }
+  .tape-track { display: inline-block; padding: 7px 0; animation: tape 40s linear infinite;
+    will-change: transform; }
   .tape span { margin: 0 18px; font-size: 13px; font-weight: 700; }
   @keyframes tape { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
   .wrap { max-width: 1060px; margin: 0 auto; padding: 20px 18px 10px; }
-  .view { animation: fadeUp .35s ease both; }
+  .view { animation: fadeUp .35s ease backwards; }
   @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
   .mood { color: var(--muted); font-size: 14.5px; margin-bottom: 14px; }
@@ -91,7 +92,8 @@
     padding: 16px; cursor: pointer; text-align: left; width: 100%; color: inherit; font: inherit;
     touch-action: pan-y;
     transition: transform .15s ease, border-color .15s ease;
-    animation: fadeUp .45s ease both;
+    animation: fadeUp .45s ease backwards;
+    content-visibility: auto; contain-intrinsic-size: auto 168px;
   }
   .card:hover { transform: translateY(-3px); border-color: #3d4f77; }
   .card .sym { font-weight: 800; font-size: 17px; display: flex; justify-content: space-between; }
@@ -149,7 +151,7 @@
   nav.dock {
     position: fixed; left: 50%; transform: translateX(-50%);
     bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 30;
-    background: rgba(23,30,46,.92); backdrop-filter: blur(14px);
+    background: rgba(23,30,46,.97);
     border: 1px solid var(--line); border-radius: 999px;
     display: flex; padding: 5px; gap: 2px;
     box-shadow: 0 14px 40px rgba(0,0,0,.5);
@@ -163,7 +165,7 @@
 
   /* ---------- detail sheet ---------- */
   #sheetWrap { position: fixed; inset: 0; z-index: 40; background: rgba(4,6,10,.6);
-    backdrop-filter: blur(3px); display: flex; align-items: flex-end; justify-content: center; }
+    display: flex; align-items: flex-end; justify-content: center; }
   @media (min-width: 700px) { #sheetWrap { align-items: center; } }
   #sheet { background: var(--panel); width: 100%; max-width: 560px; max-height: 92vh;
     overflow-y: auto; -webkit-overflow-scrolling: touch;
@@ -499,7 +501,7 @@
   }
 
   /* ---------------- rendering ---------------- */
-  let gridBuilt = false, tapeBuilt = false, lastSigs = {}, lastDrawn = {};
+  let gridBuilt = false, tapeBuilt = false, lastSigs = {}, lastDrawn = {}, lastTape = {};
   function sigChanged(key, val) {
     const s = JSON.stringify(val);
     if (lastSigs[key] === s) return false;
@@ -517,8 +519,10 @@
         all.map(s => `<span id="tape-b-${s.sym}"></span>`).join('');
       tapeBuilt = true;
     }
-    for (const s of all) {
+    if (!document.hidden) for (const s of all) {
       const html = `${s.sym} ${money(s.price)} <span class="${s.chg >= 0 ? 'up' : 'down'}">${s.chg >= 0 ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}%</span>`;
+      if (lastTape[s.sym] === html) continue;
+      lastTape[s.sym] = html;
       document.getElementById('tape-a-' + s.sym).innerHTML = html;
       document.getElementById('tape-b-' + s.sym).innerHTML = html;
     }

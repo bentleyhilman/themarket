@@ -627,8 +627,10 @@
     return h.length >= 2 ? h : s.history.slice(-2);
   }
 
+  let sheetLastSym = null, sheetLastPrice = null;
   function openSheet(sym) {
     detailSym = sym; hoverIdx = null;
+    sheetLastSym = null; sheetLastPrice = null;
     document.getElementById('dQty').value = qtyMemory[sym] || 5;
     document.getElementById('sheetErr').textContent = '';
     document.getElementById('sheetWrap').classList.remove('hidden');
@@ -674,6 +676,11 @@
     document.getElementById('dName').textContent = s.name;
     const pEl = document.getElementById('dPrice');
     pEl.textContent = money(s.price);
+    if (sheetLastSym === s.sym && sheetLastPrice !== null && s.price !== sheetLastPrice) {
+      pEl.classList.remove('flash-up', 'flash-down'); void pEl.offsetWidth;
+      pEl.classList.add(s.price > sheetLastPrice ? 'flash-up' : 'flash-down');
+    }
+    sheetLastSym = s.sym; sheetLastPrice = s.price;
     const chgEl = document.getElementById('dChg');
     chgEl.textContent = `${s.chg >= 0 ? '▲' : '▼'} ${Math.abs(s.chg).toFixed(1)}% · last 15 min`;
     chgEl.className = s.chg >= 0 ? 'up' : 'down';

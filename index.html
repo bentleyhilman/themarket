@@ -134,6 +134,12 @@
   .board-row:last-child { border-bottom: 0; }
   .board-row .who { flex: 1; } .board-row .who .gain { display: block; font-size: 12.5px; }
   .board-row.you { color: var(--up); }
+  .board-row { cursor: pointer; }
+  .board-row:active { opacity: .7; }
+  #playerWrap { position: fixed; inset: 0; z-index: 41;
+    background: rgba(4,6,10,.6); display: flex; align-items: flex-end;
+    justify-content: center; }
+  @media (min-width: 700px) { #playerWrap { align-items: center; } }
   .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .badge { background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
   .badge .bn { font-weight: 800; font-size: 14.5px; }
@@ -328,6 +334,13 @@
         </div>
         <div class="alloc" id="alloc"></div>
         <p class="sub" id="allocKey" style="color:var(--muted);font-size:12.5px;margin-top:8px;"></p>
+        <div class="stats-row" style="margin-top:16px;">
+          <div class="stat"><b id="pTotalMade">—</b><span>total made</span></div>
+          <div class="stat"><b id="pRealized">—</b><span>realized P/L</span></div>
+          <div class="stat"><b id="pDividends">—</b><span>dividends</span></div>
+          <div class="stat"><b id="pTrades">—</b><span>trades</span></div>
+        </div>
+        <p class="sub" id="pGainToday" style="color:var(--muted);font-size:13px;margin-top:10px;"></p>
       </div>
       <div class="panel">
         <h2>Your shares</h2>
@@ -377,6 +390,16 @@
 </div>
 
 <!-- STOCK DETAIL SHEET -->
+<div id="playerWrap" class="hidden" onclick="if(event.target===this)closePlayer()">
+  <div id="sheet">
+    <div class="head">
+      <span class="sym" id="plName">—</span>
+      <button class="x" onclick="closePlayer()">✕</button>
+    </div>
+    <div id="plBody" style="margin-top:6px;"></div>
+  </div>
+</div>
+
 <div id="sheetWrap" class="hidden" onclick="if(event.target===this)closeSheet()">
   <div id="sheet">
     <div class="head">
@@ -707,7 +730,7 @@
       }).join('') : '<p style="color:var(--muted)">No trades yet. Be the first.</p>';
     if (sigChanged('board', st.board))
       document.getElementById('board').innerHTML = st.board.length ? st.board.map((r, i) =>
-        `<div class="board-row ${r.you ? 'you' : ''}"><span>${i + 1}.</span>
+        `<div class="board-row ${r.you ? 'you' : ''}" onclick="openPlayer('${r.id}')"><span>${i + 1}.</span>
           <span class="who">${r.name}${r.you ? ' (you)' : ''}<span class="gain ${r.gain === null ? '' : (r.gain >= 0 ? 'up' : 'down')}">${r.gain === null ? '' : (r.gain >= 0 ? '+' : '') + money(r.gain).replace('$-', '-$') + ' today'}</span></span>
           <b>${money(r.worth)}</b></div>`).join('')
         : '<p style="color:var(--muted)">Nobody has traded yet.</p>';
@@ -729,6 +752,20 @@
     const plEl = document.getElementById('pPL');
     plEl.textContent = (pl >= 0 ? '+' : '−') + money(Math.abs(pl)).slice(0);
     plEl.style.color = pl >= 0 ? 'var(--up)' : 'var(--down)';
+    const st = me.stats || {};
+    const setStat = (id, val) => {
+      const el = document.getElementById(id);
+      el.textContent = signedMoney(val || 0);
+      el.style.color = (val || 0) >= 0 ? 'var(--up)' : 'var(--down)';
+    };
+    setStat('pTotalMade', st.totalMade);
+    setStat('pRealized', st.realized);
+    setStat('pDividends', st.dividends);
+    document.getElementById('pTrades').textContent = st.trades || 0;
+    document.getElementById('pGainToday').textContent =
+      me.gainToday !== null && me.gainToday !== undefined
+        ? `${signedMoney(me.gainToday)} today · ${money(st.paycheques || 0)} collected in paycheques`
+        : '';
     // allocation
     const total = invested + me.cash;
     let segs = '', keys = [];
@@ -747,7 +784,7 @@
         <div class="grow"><div class="sym">${h.sym}${h.real ? ' <span style="color:var(--up);font-size:11px;">● LIVE</span>' : ''}</div>
         <div class="sub">${fmtQty(h.n)} shares · avg ${money(h.avg)}</div></div>
         <div class="val"><b>${money(h.value)}</b>
-        <div class="sub ${plv >= 0 ? 'up' : 'down'}">${plv >= 0 ? '+' : '−'}${money(Math.abs(plv))} (${h.chg >= 0 ? '+' : ''}${h.chg.toFixed(1)}% · ${h.real ? 'today' : '15m'})</div></div>
+        <div class="sub ${plv >= 0 ? 'up' : 'down'}">${signedMoney(plv)} (${h.avg ? ((h.price - h.avg) / h.avg * 100 >= 0 ? '+' : '') + ((h.price - h.avg) / h.avg * 100).toFixed(1) : '0'}% on your money)</div></div>
       </div>`;
     }).join('') : '<p style="color:var(--muted)">No shares yet. The market tab is right there.</p>';
     const shortRows = (me.shorts || []).map(sh =>
@@ -773,6 +810,65 @@
     // badges
     document.getElementById('badges').innerHTML = me.badges.map(b =>
       `<div class="badge ${b.earned ? '' : 'locked'}"><div class="bn">${b.earned ? '🏆 ' : '🔒 '}${b.name}</div><div class="bd">${b.desc}</div></div>`).join('');
+  }
+
+  function signedMoney(x) {
+    return (x >= 0 ? '+' : '−') + money(Math.abs(x));
+  }
+  async function openPlayer(id) {
+    const wrap = document.getElementById('playerWrap');
+    document.getElementById('plName').textContent = 'Loading…';
+    document.getElementById('plBody').innerHTML = '';
+    wrap.classList.remove('hidden');
+    try {
+      const r = await api('/api/player?id=' + encodeURIComponent(id));
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'nope');
+      document.getElementById('plName').textContent = d.user || 'Someone';
+      const st = d.stats || {};
+      const rows = [];
+      for (const h of d.holdings) {
+        const plv = (h.price - h.avg) * h.n;
+        const pct = h.avg ? (h.price - h.avg) / h.avg * 100 : 0;
+        rows.push(`<div class="hold-row" onclick="closePlayer();openSheet('${h.sym}')">
+          <div class="grow"><div class="sym">${h.sym}</div>
+          <div class="sub">${fmtQty(h.n)} shares · avg ${money(h.avg)}</div></div>
+          <div class="val"><b>${money(h.value)}</b>
+          <div class="sub ${plv >= 0 ? 'up' : 'down'}">${signedMoney(plv)} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)</div></div></div>`);
+      }
+      for (const sh of d.shorts || [])
+        rows.push(`<div class="hold-row" onclick="closePlayer();openSheet('${sh.sym}')">
+          <div class="grow"><div class="sym">${sh.sym} 📉</div>
+          <div class="sub">short ${fmtQty(sh.n)} · from ${money(sh.entry)}</div></div>
+          <div class="val"><b style="color:${sh.pnl >= 0 ? 'var(--up)' : 'var(--down)'}">${signedMoney(sh.pnl)}</b>
+          <div class="sub">short P/L</div></div></div>`);
+      for (const f of d.futures || []) {
+        const left = Math.max(0, f.expires - Date.now() / 1000);
+        rows.push(`<div class="hold-row">
+          <div class="grow"><div class="sym">${f.sym} ⏳ ${f.dir}</div>
+          <div class="sub">${money(f.notional)} at 5x · settles in ${Math.floor(left / 3600)}h ${Math.floor(left % 3600 / 60)}m</div></div>
+          <div class="val"><b style="color:${f.pnl >= 0 ? 'var(--up)' : 'var(--down)'}">${signedMoney(f.pnl)}</b>
+          <div class="sub">futures P/L</div></div></div>`);
+      }
+      const earned = d.badges.filter(b => b.earned);
+      document.getElementById('plBody').innerHTML = `
+        <div class="stats-row">
+          <div class="stat"><b>${money(d.worth)}</b><span>net worth</span></div>
+          <div class="stat"><b>${money(d.cash)}</b><span>cash</span></div>
+          <div class="stat"><b style="color:${(st.totalMade || 0) >= 0 ? 'var(--up)' : 'var(--down)'}">${signedMoney(st.totalMade || 0)}</b><span>total made</span></div>
+          <div class="stat"><b>${st.trades || 0}</b><span>trades</span></div>
+        </div>
+        <p style="color:var(--muted);font-size:13.5px;margin:12px 0 4px;">
+          Realized ${signedMoney(st.realized || 0)} · dividends ${signedMoney(st.dividends || 0)}${d.gainToday !== null ? ` · ${signedMoney(d.gainToday)} today` : ''}</p>
+        ${earned.length ? `<p style="font-size:14px;margin:6px 0;">${earned.map(b => '🏆 ' + b.name).join(' &nbsp; ')}</p>` : ''}
+        ${rows.length ? rows.join('') : '<p style="color:var(--muted)">All cash, no positions. Coward or genius?</p>'}`;
+    } catch (e) {
+      document.getElementById('plBody').innerHTML =
+        '<p style="color:var(--muted)">Could not load that portfolio.</p>';
+    }
+  }
+  function closePlayer() {
+    document.getElementById('playerWrap').classList.add('hidden');
   }
 
   async function refreshMe() {

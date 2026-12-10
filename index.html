@@ -556,8 +556,9 @@
       if (h) own.textContent = `● own ${fmtQty(h.n)}`;
       if (s.real) {
         const pill = document.getElementById('live-' + s.sym);
-        pill.textContent = st.realOpen ? '● LIVE' : '● CLOSED';
-        pill.classList.toggle('closed', !st.realOpen);
+        const live = st.realOpen || s.alwaysOpen;
+        pill.textContent = live ? '● LIVE' : '● CLOSED';
+        pill.classList.toggle('closed', !live);
       }
       const el = document.getElementById('p-' + s.sym);
       el.textContent = money(s.price);
@@ -780,7 +781,7 @@
     const s = stockOf(detailSym);
     if (!s) return;
     const closed = state && state.open === false;
-    const realClosed = s.real && state && state.realOpen === false;
+    const realClosed = s.real && !s.alwaysOpen && state && state.realOpen === false;
     for (const id of ['buyBtn', 'sellBtn']) {
       const b = document.getElementById(id);
       b.disabled = !!(closed || realClosed);
@@ -825,7 +826,7 @@
       earnBox.style.display = 'none';
     }
     document.getElementById('dNews').innerHTML = s.real
-      ? '<div class="news-item" style="color:var(--muted)">Real stock, real price — no fake news here. The money is still fake though.</div>'
+      ? '<div class="news-item" style="color:var(--muted)">Real price, live from the actual market — no fake news here. The money is still fake though.</div>'
       : state.news.filter(n => n.sym === detailSym).slice(0, 3).map(n =>
         `<div class="news-item"><span class="s">${n.sym}</span> — ${n.text}</div>`).join('');
     updateQtyUI();

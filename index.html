@@ -235,7 +235,12 @@
   #sheet .big-price { font-size: 36px; font-weight: 800; margin-top: 8px; }
   #bigChart { width: 100%; height: 190px; display: block; margin-top: 10px;
     background: var(--panel2); border-radius: 14px; touch-action: pan-y; }
-  .period-pick { display: flex; align-items: center; gap: 8px; margin: 2px 2px 4px; }
+  .period-pick { display: flex; align-items: center; gap: 8px; margin: 2px 2px 4px;
+    flex-wrap: wrap; }
+  @media (max-width: 640px) {
+    .filter-chips { margin-left: 0; width: 100%; }
+    .filter-chips .chip { flex: 1; text-align: center; }
+  }
   .period-pick .lbl { color: var(--muted); font-size: 13px; font-weight: 700; }
   .period-pick select { font: inherit; font-weight: 700; font-size: 13.5px;
     color: var(--text); background: #232c40; border: 1px solid var(--line);

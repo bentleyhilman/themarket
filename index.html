@@ -477,11 +477,7 @@
 
     <section id="view-board" class="view hidden">
       <div class="panel">
-        <div style="display:flex;align-items:center;justify-content:space-between;">
-          <h2>Richest on the internet</h2>
-          <button class="btn" style="padding:7px 13px;" title="Everyone's money over time"
-                  onclick="openWorthGraph()">📈</button>
-        </div>
+        <h2>Richest on the internet</h2>
         <div id="board"></div>
       </div>
     </section>
@@ -496,20 +492,6 @@
 </div>
 
 <!-- STOCK DETAIL SHEET -->
-<div id="worthWrap" class="hidden" onclick="if(event.target===this)closeWorthGraph()"
-     style="position:fixed;inset:0;z-index:41;background:rgba(4,6,10,.6);display:flex;align-items:flex-end;justify-content:center;">
-  <div id="sheet">
-    <div class="head">
-      <span class="sym">Everyone's money 📈</span>
-      <button class="x" onclick="closeWorthGraph()">✕</button>
-    </div>
-    <div id="worthHover" style="color:var(--muted);font-size:13px;min-height:18px;margin-top:4px;">Drag across the chart</div>
-    <canvas id="worthChart" style="width:100%;height:300px;display:block;touch-action:none;"></canvas>
-    <div id="worthLegend" style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:13.5px;"></div>
-    <div style="color:var(--muted);font-size:12.5px;margin-top:10px;">Each point is someone's net worth right after a trade, from their $1,000 start to now.</div>
-  </div>
-</div>
-
 <div id="playerWrap" class="hidden" onclick="if(event.target===this)closePlayer()">
   <div id="sheet">
     <div class="head">
@@ -1024,100 +1006,6 @@
   function signedMoney(x) {
     return (x >= 0 ? '+' : '−') + money(Math.abs(x));
   }
-  const WORTH_COLORS = ['#2ee66b','#4da3ff','#ffb02e','#ff5c8a',
-    '#b78bff','#2ee6d6','#ff7847','#e6e62e','#7dff57','#ff47d6',
-    '#57c8ff','#c8ff57'];
-  let worthPlayers = [];
-  async function openWorthGraph() {
-    document.getElementById('worthWrap').classList.remove('hidden');
-    try {
-      const r = await api('/api/worth-history');
-      const d = await r.json();
-      worthPlayers = d.players || [];
-    } catch (e) { worthPlayers = []; }
-    drawWorthGraph(null);
-  }
-  function closeWorthGraph() {
-    document.getElementById('worthWrap').classList.add('hidden');
-  }
-  function drawWorthGraph(hoverT) {
-    const canvas = document.getElementById('worthChart');
-    const dpr = devicePixelRatio || 1;
-    const w = canvas.clientWidth, h = 300;
-    canvas.width = w * dpr; canvas.height = h * dpr;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(dpr, dpr);
-    const all = worthPlayers.flatMap(p => p.points);
-    const legend = document.getElementById('worthLegend');
-    if (!all.length) {
-      legend.innerHTML = '<span style="color:var(--muted)">No data yet — check back in a few minutes.</span>';
-      return;
-    }
-    const t0 = Math.min(...all.map(p => p.t));
-    const t1 = Math.max(...all.map(p => p.t));
-    let lo = Math.min(...all.map(p => p.p));
-    let hi = Math.max(...all.map(p => p.p));
-    const pad = Math.max((hi - lo) * 0.08, 10);
-    lo -= pad; hi += pad;
-    const X = t => 8 + (t1 > t0 ? (t - t0) / (t1 - t0) : 1) * (w - 16);
-    const Y = p => 8 + (1 - (p - lo) / (hi - lo)) * (h - 16);
-    ctx.strokeStyle = 'rgba(255,255,255,.08)';
-    ctx.fillStyle = 'rgba(255,255,255,.45)';
-    ctx.font = '11px system-ui';
-    for (let i = 0; i <= 3; i++) {
-      const val = lo + (hi - lo) * i / 3, y = Y(val);
-      ctx.beginPath(); ctx.moveTo(8, y); ctx.lineTo(w - 8, y); ctx.stroke();
-      ctx.fillText(money(val), 10, y - 3);
-    }
-    worthPlayers.forEach((p, i) => {
-      const color = WORTH_COLORS[i % WORTH_COLORS.length];
-      ctx.strokeStyle = color;
-      ctx.lineWidth = p.you ? 3 : 2;
-      ctx.beginPath();
-      p.points.forEach((pt, j) => {
-        if (j === 0) ctx.moveTo(X(pt.t), Y(pt.p));
-        else ctx.lineTo(X(pt.t), Y(pt.p));
-      });
-      ctx.stroke();
-      const last = p.points[p.points.length - 1];
-      ctx.fillStyle = color;
-      ctx.beginPath(); ctx.arc(X(last.t), Y(last.p), 3.5, 0, 7); ctx.fill();
-    });
-    if (hoverT) {
-      ctx.strokeStyle = 'rgba(255,255,255,.35)';
-      ctx.beginPath(); ctx.moveTo(X(hoverT), 8);
-      ctx.lineTo(X(hoverT), h - 8); ctx.stroke();
-    }
-    legend.innerHTML = worthPlayers.map((p, i) => {
-      const color = WORTH_COLORS[i % WORTH_COLORS.length];
-      let val = p.points[p.points.length - 1].p;
-      if (hoverT) {
-        let best = p.points[0];
-        for (const pt of p.points)
-          if (Math.abs(pt.t - hoverT) < Math.abs(best.t - hoverT))
-            best = pt;
-        val = best.p;
-      }
-      return `<span><span style="color:${color}">●</span> ${p.name}${p.you ? ' (you)' : ''} <b>${money(val)}</b></span>`;
-    }).join('');
-    if (hoverT) {
-      const when = new Date(hoverT * 1000);
-      document.getElementById('worthHover').textContent =
-        when.toLocaleString([], {month:'short', day:'numeric',
-                                 hour:'numeric', minute:'2-digit'});
-    }
-  }
-  document.getElementById('worthChart').addEventListener('pointermove', e => {
-    if (!worthPlayers.length) return;
-    const rect = e.target.getBoundingClientRect();
-    const all = worthPlayers.flatMap(p => p.points);
-    const t0 = Math.min(...all.map(p => p.t));
-    const t1 = Math.max(...all.map(p => p.t));
-    const frac = Math.max(0, Math.min(1,
-      (e.clientX - rect.left - 8) / (rect.width - 16)));
-    drawWorthGraph(t0 + frac * (t1 - t0));
-  });
-
   async function openPlayer(id) {
     const wrap = document.getElementById('playerWrap');
     document.getElementById('plName').textContent = 'Loading…';

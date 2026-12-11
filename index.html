@@ -532,6 +532,14 @@
       <span class="earn-label">Your earnings</span>
       <span id="dEarnVal">—</span>
     </div>
+    <div id="dShortEarn" class="earn" style="display:none;">
+      <span class="earn-label">📉 Short P/L</span>
+      <span id="dShortEarnVal">—</span>
+    </div>
+    <div id="dFutEarn" class="earn" style="display:none;">
+      <span class="earn-label">⏳ Futures P/L</span>
+      <span id="dFutEarnVal">—</span>
+    </div>
     <div class="qty-box">
       <div class="qty-mode">
         <button id="modeShares" onclick="setQtyMode('shares')">Shares</button>
@@ -1277,6 +1285,17 @@
     document.getElementById('shortBtn').textContent =
       dollars > 0 ? `Short · ${money(dollars)} 📉` : 'Short 📉';
     const sh = myShort(detailSym);
+    const shortEarnBox = document.getElementById('dShortEarn');
+    if (sh) {
+      const pnl = (sh.entry - s.price) * sh.n;
+      const pct = sh.margin ? pnl / sh.margin * 100 : 0;
+      const ev = document.getElementById('dShortEarnVal');
+      ev.textContent = `${pnl >= 0 ? '+' : '−'}${money(Math.abs(pnl))} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)`;
+      ev.style.color = pnl >= 0 ? 'var(--up)' : 'var(--down)';
+      shortEarnBox.style.display = 'flex';
+    } else {
+      shortEarnBox.style.display = 'none';
+    }
     document.getElementById('coverBtn').textContent =
       sh ? `Cover (${fmtQty(sh.n)} short)` : 'Cover';
     document.getElementById('futBtn').textContent =
@@ -1337,6 +1356,22 @@
       : 'Shorting: bet the price falls. Locks up 50% margin; you profit when it drops, and shorts pay dividends.';
     const myFuts = (me && me.futures ? me.futures : [])
       .filter(f => f.sym === detailSym);
+    const futEarnBox = document.getElementById('dFutEarn');
+    if (myFuts.length) {
+      let pnl = 0, margin = 0;
+      for (const f of myFuts) {
+        const sign = f.dir === 'long' ? 1 : -1;
+        pnl += sign * (s.price / f.entry - 1) * f.notional;
+        margin += f.notional * 0.2;
+      }
+      const pct = margin ? pnl / margin * 100 : 0;
+      const ev = document.getElementById('dFutEarnVal');
+      ev.textContent = `${pnl >= 0 ? '+' : '−'}${money(Math.abs(pnl))} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)`;
+      ev.style.color = pnl >= 0 ? 'var(--up)' : 'var(--down)';
+      futEarnBox.style.display = 'flex';
+    } else {
+      futEarnBox.style.display = 'none';
+    }
     document.getElementById('dFutInfo').innerHTML = myFuts.map(f => {
       const left = Math.max(0, f.expires - Date.now() / 1000);
       const lh = Math.floor(left / 3600), lm = Math.floor(left % 3600 / 60);

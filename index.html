@@ -1153,7 +1153,13 @@
   function rangeHistory(s) {
     const hist = effectiveHistory(s);
     if (!detailRange) return hist;
-    const cutoff = Date.now() / 1000 - detailRange * 60;
+    // "Day" means today since midnight, not a rolling 24 hours.
+    let cutoff = Date.now() / 1000 - detailRange * 60;
+    if (detailRange === 1440) {
+      const midnight = new Date();
+      midnight.setHours(0, 0, 0, 0);
+      cutoff = midnight.getTime() / 1000;
+    }
     const h = hist.filter(p => p.t >= cutoff);
     return h.length >= 2 ? h : hist.slice(-2);
   }

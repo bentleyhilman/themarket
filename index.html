@@ -230,14 +230,15 @@
     overflow-y: auto; -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain; touch-action: pan-y;
     border-radius: 22px 22px 0 0; padding: 22px;
-    animation: sheetUp .3s cubic-bezier(.2,.9,.3,1) both; }
+    animation: sheetUp .3s cubic-bezier(.2,.9,.3,1) backwards; }
   @media (min-width: 700px) { #sheet { border-radius: 22px; } }
   /* Wide screens (desktop, landscape phone): chart left,
      numbers + buy/sell controls right */
   @media (min-width: 900px),
          (orientation: landscape) and (min-width: 700px) and (max-height: 560px) {
     #sheetWrap { align-items: center; }
-    #sheetWrap #sheet { max-width: min(1180px, 96vw); max-height: 96dvh;
+    #sheetWrap #sheet { width: min(1180px, 96vw); max-width: 96vw;
+      max-height: 96dvh; min-height: 60dvh;
       border-radius: 22px; display: grid;
       grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
       gap: 26px; }

@@ -244,7 +244,8 @@
       gap: 26px; }
     .sheet-main { min-width: 0; }
     .sheet-side { min-width: 0; overflow-y: auto; max-height: 88dvh;
-      padding-right: 2px; }
+      padding-right: 2px; display: flex; flex-direction: column;
+      justify-content: center; }
     #bigChart { height: min(52dvh, 460px); }
   }
   @keyframes sheetUp { from { transform: translateY(46px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -536,6 +537,24 @@
       <button data-range="10080" onclick="setRange(10080)">Week</button>
       <button data-range="0" onclick="setRange(0)">All</button>
     </div>
+    <div class="fut-box">
+      <h3>Futures ⏳</h3>
+      <p>Bet on where the price goes with 5x leverage. Uses the amount above as the contract size; you lock up 20% as margin. Settles when the timer ends, or close early. If it moves ~18% against you, you're liquidated.</p>
+      <div class="fut-row">
+        <select id="futDir">
+          <option value="long">Long (up)</option>
+          <option value="short">Short (down)</option>
+        </select>
+        <select id="futHours">
+          <option value="1">1 hour</option>
+          <option value="6" selected>6 hours</option>
+          <option value="24">24 hours</option>
+        </select>
+        <button class="btn" id="futBtn" onclick="openFutures()">Open contract</button>
+      </div>
+      <div id="dFutInfo" style="color:var(--muted);font-size:13.5px;margin-top:8px;"></div>
+    </div>
+    <div id="dNews" style="margin-top:8px;"></div>
    </div>
    <div class="sheet-side">
     <div class="stat-grid">
@@ -585,25 +604,7 @@
       <button class="btn cover" id="coverBtn" onclick="doTrade('cover')">Cover</button>
     </div>
     <div id="dShortInfo" style="color:var(--muted);font-size:13.5px;margin-top:8px;"></div>
-    <div class="fut-box">
-      <h3>Futures ⏳</h3>
-      <p>Bet on where the price goes with 5x leverage. Uses the amount above as the contract size; you lock up 20% as margin. Settles when the timer ends, or close early. If it moves ~18% against you, you're liquidated.</p>
-      <div class="fut-row">
-        <select id="futDir">
-          <option value="long">Long (up)</option>
-          <option value="short">Short (down)</option>
-        </select>
-        <select id="futHours">
-          <option value="1">1 hour</option>
-          <option value="6" selected>6 hours</option>
-          <option value="24">24 hours</option>
-        </select>
-        <button class="btn" id="futBtn" onclick="openFutures()">Open contract</button>
-      </div>
-      <div id="dFutInfo" style="color:var(--muted);font-size:13.5px;margin-top:8px;"></div>
-    </div>
     <div id="sheetErr"></div>
-    <div id="dNews" style="margin-top:8px;"></div>
    </div>
   </div>
 </div>

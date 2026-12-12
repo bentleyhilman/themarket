@@ -344,6 +344,16 @@
     .badges { grid-template-columns: 1fr 1fr; }
     #sheet { padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
       max-height: 94dvh; }
+    /* Mobile order: chart, trade buttons, qty selector, stats */
+    #sheetWrap #sheet { display: flex; flex-direction: column; }
+    .sheet-main, .sheet-side { display: contents; }
+    #sheet .head { order: 1; } #sheet .big-price { order: 2; }
+    #dChg { order: 3; } #bigChart { order: 4; }
+    .ranges { order: 5; } .trade-row { order: 6; }
+    .qty-box { order: 7; } .stat-grid { order: 8; }
+    .earn { order: 9; } #dShortInfo { order: 10; }
+    .fut-box { order: 11; } #dNews { order: 12; }
+    #sheetErr { order: 13; }
     #sheet .head .sym { font-size: 21px; }
     #sheet .head .name { font-size: 13.5px; }
     #sheet .big-price { font-size: 30px; }

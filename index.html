@@ -349,9 +349,9 @@
     .sheet-main, .sheet-side { display: contents; }
     #sheet .head { order: 1; } #sheet .big-price { order: 2; }
     #dChg { order: 3; } #bigChart { order: 4; }
-    .ranges { order: 5; } .trade-row { order: 6; }
-    .qty-box { order: 7; } .stat-grid { order: 8; }
-    .earn { order: 9; } #dShortInfo { order: 10; }
+    .ranges { order: 5; } .earn { order: 6; }
+    .trade-row { order: 7; }
+    .qty-box { order: 8; } .stat-grid { order: 9; } #dShortInfo { order: 10; }
     .fut-box { order: 11; } #dNews { order: 12; }
     #sheetErr { order: 13; }
     #sheet .head .sym { font-size: 21px; }
@@ -575,18 +575,6 @@
       <div class="sg"><b id="dAvg">—</b><span>your avg cost</span></div>
       <div class="sg"><b id="dPos">—</b><span>position value</span></div>
     </div>
-    <div id="dEarn" class="earn" style="display:none;">
-      <span class="earn-label">Your earnings</span>
-      <span id="dEarnVal">—</span>
-    </div>
-    <div id="dShortEarn" class="earn" style="display:none;">
-      <span class="earn-label">📉 Short P/L</span>
-      <span id="dShortEarnVal">—</span>
-    </div>
-    <div id="dFutEarn" class="earn" style="display:none;">
-      <span class="earn-label">⏳ Futures P/L</span>
-      <span id="dFutEarnVal">—</span>
-    </div>
     <div class="qty-box">
       <div class="qty-mode">
         <button id="modeShares" onclick="setQtyMode('shares')">Shares</button>
@@ -604,6 +592,18 @@
       <div class="qty-convert" id="qtyConvert"></div>
       <input id="qtySlider" type="range" min="0" max="1000" value="0" oninput="qtySlid()">
       <div class="chips" id="qtyChips"></div>
+    </div>
+    <div id="dEarn" class="earn" style="display:none;">
+      <span class="earn-label">Your earnings</span>
+      <span id="dEarnVal">—</span>
+    </div>
+    <div id="dShortEarn" class="earn" style="display:none;">
+      <span class="earn-label">📉 Short P/L</span>
+      <span id="dShortEarnVal">—</span>
+    </div>
+    <div id="dFutEarn" class="earn" style="display:none;">
+      <span class="earn-label">⏳ Futures P/L</span>
+      <span id="dFutEarnVal">—</span>
     </div>
     <div class="trade-row">
       <button class="btn buy" id="buyBtn" onclick="doTrade('buy')">Buy</button>

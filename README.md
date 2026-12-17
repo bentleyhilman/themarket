@@ -5,7 +5,7 @@ A live joke stock market. Fixed joke companies, fake news, real chaos.
 **Play it: https://bentleyhilman.github.io/themarket/**
 
 Eight tickers — TOAST (Toast Industries), BNNA (Banana3D), EGG (Honest
-Farmer Eggs Inc.), MISO (Miso Ramen Corp), GRMN (German Engineering
+Farmer Eggs Inc.), AMIR (Amir Chai Co), GRMN (German Engineering
 GmbH), H2O (The Popularity of Water), WMTH (Warmth) and VIBE (The
 Vibe). Prices move every few seconds, fake news headlines land every
 few minutes and actually move prices, and your own buys and sells
